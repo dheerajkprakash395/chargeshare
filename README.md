@@ -210,17 +210,21 @@ role; anonymous users are redirected to the login page with a safe `next` redire
 | Environment variable | Default | Purpose |
 |----------------------|---------|---------|
 | `SECRET_KEY` | dev fallback | Flask session signing key — set your own in production |
-| `DATABASE_URL` | `sqlite:///instance/chargeshare.db` | SQLAlchemy database URL (`mysql://...` is upgraded to PyMySQL) |
+| `DATABASE_URL` | `sqlite:///instance/chargeshare.db` | SQLAlchemy database URL — MySQL/MariaDB/TiDB (`mysql://...` → PyMySQL) or PostgreSQL (Neon/Vercel Postgres/Supabase → psycopg 3) |
+| `POSTGRES_URL` | — | Fallback used if `DATABASE_URL` is absent (some Vercel Postgres integrations set this) |
 | `TIDB_HOST` `TIDB_PORT` `TIDB_USER` `TIDB_PASSWORD` `TIDB_DATABASE` | — | Set automatically by the TiDB Cloud Vercel integration; used if `DATABASE_URL` is absent |
 | `MYSQL_SSL_CA` | — | Optional path to a CA PEM for MySQL TLS (applied as a PyMySQL `ssl` option) |
 | `CHARGESHARE_INSTANCE_DIR` | `instance/` (local) / `/tmp/chargeshare-instance` (Vercel) | Where the local instance folder lives |
 | `VERCEL`, `VERCEL_ENV` | set by Vercel | Enables the `/tmp` SQLite fallback and secure session cookies in production/preview |
 | `FLASK_DEBUG` | — | Use `flask --app app run --debug` for the debugger |
 
-### Using MySQL instead of SQLite
+### Using MySQL or PostgreSQL instead of SQLite
 
 The abstract proposes MySQL. The code uses SQLAlchemy, so no code changes are needed — just set
-`DATABASE_URL` and make sure the database exists:
+`DATABASE_URL` and make sure the database exists. Both MySQL-compatible databases (MySQL, MariaDB,
+TiDB) and PostgreSQL (Neon/Vercel Postgres, Supabase) are supported.
+
+**MySQL / TiDB:**
 
 ```sql
 CREATE DATABASE chargeshare CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -231,8 +235,19 @@ $env:DATABASE_URL = "mysql+pymysql://root:yourpassword@localhost:3306/chargeshar
 python app.py
 ```
 
+**PostgreSQL:**
+
+```powershell
+$env:DATABASE_URL = "postgresql://user:password@localhost:5432/chargeshare"
+python app.py
+```
+
 A legacy `mysql://...` URL is automatically upgraded to `mysql+pymysql://...`, and Prisma-style SSL
-flags (`?sslaccept=strict`, `?ssl-mode=REQUIRED`) are translated for PyMySQL. Tables are created
+flags (`?sslaccept=strict`, `?ssl-mode=REQUIRED`) are translated for PyMySQL. PostgreSQL URLs
+(`postgres://`, `postgresql://`, `postgresql+psycopg2://`) are routed through **psycopg 3**
+(`postgresql+psycopg://`), and Prisma-only parameters such as `pgbouncer` or `connection_limit` are
+dropped while standard libpq parameters such as `sslmode=require` are kept. Prepared statements are
+disabled (`prepare_threshold=None`) so transaction-mode poolers work reliably. Tables are created
 and demo data is seeded automatically when the database is empty.
 
 ---
@@ -241,10 +256,13 @@ and demo data is seeded automatically when the database is empty.
 
 The project is ready for Vercel's Flask runtime:
 
-- `app.py` exports `app` at the project root — the entrypoint Vercel looks for.
-- `vercel.json` selects the **Flask** framework preset, sets the function timeout to 30 s and keeps
-  tests and the PDF/poster out of the function bundle.
-- `templates/` and the `chargeshare/` package are bundled into the function automatically.
+- `app.py` exports `app` at the project root — the entrypoint Vercel looks for. It adds the project
+  root to `sys.path` first, because Vercel's Python runtime imports the entrypoint by absolute path
+  from `/var/task` without necessarily having that folder on `sys.path`.
+- `vercel.json` selects the **Flask** framework preset, sets the function timeout to 30 s, explicitly
+  bundles `chargeshare/**`, `templates/**` and `public/**` into the function with `includeFiles`,
+  and keeps tests and the PDF/poster out with `excludeFiles`.
+- `templates/` and the `chargeshare/` package are bundled into the function.
 - `public/static/` holds CSS, JS, images and vendored libraries. Vercel serves it from its CDN at the
   same `/static/...` URLs used by the templates, and Flask serves the same folder locally.
 - `.python-version` pins Python 3.12 (Vercel's Python runtime offers 3.12–3.15).
@@ -275,11 +293,27 @@ settings.
    instances. Use it only to try the UI — bookings and new accounts will disappear. Continue with
    the steps below for a persistent deployment.
 
-### 3. Connect a hosted MySQL database (needed for persistence)
+### 3. Connect a hosted database (needed for persistence)
 
 Vercel's filesystem is read-only/temporary, so the local `instance/chargeshare.db` file cannot
-persist. The easiest MySQL-compatible option is **TiDB Cloud Starter** (free tier, MySQL-compatible,
-available from the Vercel Marketplace):
+persist. Any of these hosted options works:
+
+**Option A — Vercel Postgres / Neon or Supabase (PostgreSQL):**
+
+1. In your Vercel project go to **Storage** (or **Marketplace**) and connect **Postgres/Neon** (or
+   add your **Supabase** connection string manually).
+2. Make sure the project has `DATABASE_URL` (or `POSTGRES_URL`) set to the **pooled** connection
+   string. The app accepts `postgres://`, `postgresql://`, or `postgresql+psycopg://` and uses the
+   `psycopg` driver, which is listed in `requirements.txt`.
+3. Standard parameters such as `?sslmode=require` are preserved. If your provider gives a password
+   with special characters (`@`, `:`, `/`, `#`), URL-encode them.
+
+```powershell
+# Example (set in Vercel → Settings → Environment Variables, not in code)
+DATABASE_URL = postgresql://user:password@host-pooler.region.aws.neon.tech/chargeshare?sslmode=require
+```
+
+**Option B — TiDB Cloud Starter (MySQL-compatible, free tier, Vercel Marketplace integration):**
 
 1. In your Vercel project go to **Storage** (or **Marketplace**) → **TiDB Cloud** → **Add
    Integration / Connect Account**.
@@ -289,14 +323,14 @@ available from the Vercel Marketplace):
    `TIDB_DATABASE` to the project; the app picks them up automatically and connects over TLS
    (`ssl_verify_cert=true`, `ssl_verify_identity=true`).
 
-**Any other MySQL 8 provider** also works — add these environment variables in Vercel → Project →
-**Settings → Environment Variables** instead:
+**Any other MySQL 8 provider** also works — set `DATABASE_URL` in Vercel → Project → **Settings →
+Environment Variables**:
 
 | Variable | Example value |
 |----------|---------------|
-| `DATABASE_URL` | `mysql://user:password@host:port/dbname?sslaccept=strict` (or `mysql+pymysql://...`) |
+| `DATABASE_URL` | MySQL: `mysql://user:password@host:port/dbname?sslaccept=strict` (or `mysql+pymysql://...`) · PostgreSQL: `postgresql://user:password@host:port/dbname?sslmode=require` |
 | `SECRET_KEY` | output of `python -c "import secrets; print(secrets.token_hex(32))"` |
-| `MYSQL_SSL_CA` | optional, path to a CA PEM inside the function (e.g. `certs/ca.pem` committed in the repo) if your provider signs with a private CA |
+| `MYSQL_SSL_CA` | optional, path to a CA PEM inside the function (e.g. `certs/ca.pem` committed in the repo) if your MySQL provider signs with a private CA |
 
 ### 4. Add `SECRET_KEY` and redeploy
 
@@ -326,9 +360,29 @@ If you haven't linked a Vercel project yet, `vercel` asks a few questions; run i
 Set environment variables in the Vercel dashboard, then redeploy.
 
 > **Serverless notes:** the function uses small connection pools with `pool_pre_ping` and
-> `pool_recycle=280` so idle connections to hosted MySQL are recycled safely. The app is
+> `pool_recycle=280` so idle connections to hosted MySQL/PostgreSQL are recycled safely. The app is
 > session-cookie based, so no sticky sessions are needed. Payments remain simulated. Map tiles still
 > come from OpenStreetMap at runtime and need internet access from the user's browser.
+
+### Troubleshooting
+
+- **`ModuleNotFoundError: No module named 'chargeshare'`** — the deployed bundle is missing the
+  package. Make sure `chargeshare/` (including `__init__.py`), `templates/` and `public/` are actually
+  committed/pushed to the repository or uploaded by the CLI, that `app.py` at the repo root is the
+  updated one with the `sys.path` block, and that `vercel.json` includes the `includeFiles` pattern.
+  Then redeploy (`vercel --prod` or push a commit).
+- **Missing styles/map or `TemplateNotFound`** — same cause: `templates/` and `public/` did not reach
+  the deployment. Check the repository contents on GitHub.
+- **Data disappears after a while** — no database is configured, so the app is using the temporary
+  `/tmp` SQLite fallback. Connect TiDB Cloud or set `DATABASE_URL` (step 3) and redeploy.
+- **`ModuleNotFoundError: No module named 'psycopg'`** — the deployment used the older
+  `requirements.txt` without the PostgreSQL driver. Push the current `requirements.txt` (it contains
+  `psycopg[binary]`) and redeploy.
+- **`Can't connect to MySQL server` / PostgreSQL connection or SSL errors** — confirm the database
+  is reachable from Vercel (public/pooled endpoint, not `localhost`), the username/password/database
+  name are correct, the URL's password is percent-encoded, and that `MYSQL_SSL_CA` is only set when
+  the PEM file is included in the deployment. A PostgreSQL `DATABASE_URL` and MySQL/TiDB variables
+  are mutually exclusive — `DATABASE_URL` wins.
 
 ---
 

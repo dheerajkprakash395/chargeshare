@@ -59,15 +59,42 @@ def _wants_verify_flags(query):
     return not os.environ.get("MYSQL_SSL_CA") and "ssl_ca" not in query and "ssl" not in query
 
 
+def _normalise_postgres_url(raw):
+    """Return a psycopg-3 SQLAlchemy URL for hosted PostgreSQL (Neon, Supabase...).
+
+    Dialect names are unified to ``postgresql+psycopg`` since that is the driver
+    installed with the app, and Prisma/ORM-only query parameters that libpq
+    rejects are dropped. Standard libpq parameters such as ``sslmode`` are kept.
+    """
+    if raw.startswith("postgres://"):
+        raw = "postgresql+psycopg://" + raw[len("postgres://"):]
+    elif raw.startswith("postgresql://"):
+        raw = "postgresql+psycopg://" + raw[len("postgresql://"):]
+    elif raw.startswith("postgresql+psycopg2://"):
+        raw = "postgresql+psycopg://" + raw[len("postgresql+psycopg2://"):]
+
+    url = make_url(raw)
+    query = dict(url.query)
+    changed = False
+    for key in ("pgbouncer", "connection_limit", "pool_timeout", "schema"):
+        if key in query:
+            query.pop(key)
+            changed = True
+    return url.set(query=query) if changed else url
+
+
 def _resolve_database_uri(instance_path, on_vercel):
-    """Pick the database: DATABASE_URL, then the Vercel TiDB env vars, then SQLite."""
-    raw = (os.environ.get("DATABASE_URL") or "").strip()
+    """Pick the database: DATABASE_URL/POSTGRES_URL, then Vercel TiDB env vars, then SQLite."""
+    raw = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
     if raw:
         # Be forgiving if someone pastes a legacy MySQL URL without a driver.
         if raw.startswith("mysql://"):
             raw = "mysql+pymysql://" + raw[len("mysql://"):]
         if raw.startswith("mysql+pymysql://"):
             return _normalise_mysql_url(raw)
+        if raw.startswith(("postgres://", "postgresql://", "postgresql+psycopg2://",
+                            "postgresql+psycopg://")):
+            return _normalise_postgres_url(raw)
         return raw
 
     # The TiDB Cloud integration on the Vercel Marketplace sets these variables.
@@ -99,22 +126,28 @@ def _resolve_database_uri(instance_path, on_vercel):
 
 
 def _engine_options(database_uri):
-    """Pool settings tuned for serverless functions talking to hosted MySQL."""
+    """Pool settings tuned for serverless functions talking to hosted databases."""
     try:
         url = make_url(database_uri)
     except Exception:
         return {}
-    if url.get_backend_name() != "mysql":
+    backend = url.get_backend_name()
+    if backend not in ("mysql", "postgresql"):
         return {}
 
-    connect_args = {"connect_timeout": 10, "charset": "utf8mb4"}
-    ssl_ca = (os.environ.get("MYSQL_SSL_CA") or "").strip()
-    has_ssl_flags = any(
-        key in url.query
-        for key in ("ssl_verify_cert", "ssl_verify_identity", "ssl_ca", "ssl")
-    )
-    if ssl_ca and not has_ssl_flags:
-        connect_args["ssl"] = {"ca": ssl_ca, "check_hostname": True}
+    if backend == "postgresql":
+        # prepare_threshold=None avoids prepared-statement issues behind
+        # transaction-mode poolers (Neon, Supabase, PgBouncer).
+        connect_args = {"connect_timeout": 10, "prepare_threshold": None}
+    else:
+        connect_args = {"connect_timeout": 10, "charset": "utf8mb4"}
+        ssl_ca = (os.environ.get("MYSQL_SSL_CA") or "").strip()
+        has_ssl_flags = any(
+            key in url.query
+            for key in ("ssl_verify_cert", "ssl_verify_identity", "ssl_ca", "ssl")
+        )
+        if ssl_ca and not has_ssl_flags:
+            connect_args["ssl"] = {"ca": ssl_ca, "check_hostname": True}
 
     return {
         "pool_pre_ping": True,

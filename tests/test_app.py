@@ -653,8 +653,8 @@ def test_profile_update_and_password_change(app, client):
 def test_database_url_helpers_for_vercel(monkeypatch, tmp_path):
     from chargeshare import _engine_options, _normalise_mysql_url, _resolve_database_uri
 
-    for key in ("DATABASE_URL", "MYSQL_SSL_CA", "TIDB_HOST", "TIDB_PORT", "TIDB_USER",
-                "TIDB_PASSWORD", "TIDB_DATABASE"):
+    for key in ("DATABASE_URL", "POSTGRES_URL", "MYSQL_SSL_CA", "TIDB_HOST", "TIDB_PORT",
+                "TIDB_USER", "TIDB_PASSWORD", "TIDB_DATABASE"):
         monkeypatch.delenv(key, raising=False)
 
     # Prisma/TiDB style URLs are translated to PyMySQL-friendly SSL flags
@@ -708,3 +708,47 @@ def test_database_url_helpers_for_vercel(monkeypatch, tmp_path):
         assert app.static_folder.replace("\\", "/").endswith("public/static")
         res = app.test_client().get("/static/css/style.css")
         assert res.status_code == 200 and "text/css" in res.content_type
+
+
+def test_postgres_database_url_support(monkeypatch, tmp_path):
+    from sqlalchemy import create_engine
+
+    from chargeshare import _engine_options, _resolve_database_uri
+
+    for key in ("DATABASE_URL", "POSTGRES_URL", "TIDB_HOST"):
+        monkeypatch.delenv(key, raising=False)
+
+    # Vercel/Neon/Supabase URLs are routed through psycopg 3
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgres://user:secret@ep-cool-pooler.us-east-1.aws.neon.tech/chargeshare"
+        "?sslmode=require&channel_binding=require&pgbouncer=true&connection_limit=1",
+    )
+    uri = _resolve_database_uri(tmp_path, on_vercel=True)
+    assert uri.drivername == "postgresql+psycopg"
+    assert uri.host == "ep-cool-pooler.us-east-1.aws.neon.tech"
+    assert uri.database == "chargeshare"
+    assert uri.query["sslmode"] == "require"
+    assert uri.query["channel_binding"] == "require"
+    assert "pgbouncer" not in uri.query and "connection_limit" not in uri.query
+
+    options = _engine_options(uri)
+    assert options["pool_pre_ping"] is True
+    assert options["connect_args"]["connect_timeout"] == 10
+    assert options["connect_args"]["prepare_threshold"] is None
+    # The psycopg dialect imports cleanly and engine construction succeeds offline
+    engine = create_engine(uri, **options)
+    assert engine.dialect.name == "postgresql"
+    engine.dispose()
+
+    # postgresql:// and postgresql+psycopg2:// are converted too
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db.example.com:5432/app")
+    uri = _resolve_database_uri(tmp_path, on_vercel=True)
+    assert uri.drivername == "postgresql+psycopg" and uri.port == 5432
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@db.example.com/app")
+    assert _resolve_database_uri(tmp_path, on_vercel=True).drivername == "postgresql+psycopg"
+
+    # Vercel Postgres integrations may expose POSTGRES_URL instead of DATABASE_URL
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("POSTGRES_URL", "postgresql://u:p@db.example.com/app")
+    assert _resolve_database_uri(tmp_path, on_vercel=True).drivername == "postgresql+psycopg"
