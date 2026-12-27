@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "_macros.html" import charger_card %}
+{% block title %}Find Chargers{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-head">
+    <span class="eyebrow"><i class="bi bi-geo-alt"></i> Charger search</span>
+    <h1>Find a home charger near you</h1>
+    <p>Filter by city, connector, power, price and availability. Distances are calculated from your chosen location.</p>
+  </div>
+
+  {# ------------------------------ FILTERS ------------------------------ #}
+  <form class="cs-card filter-panel mb-4" method="get" action="{{ url_for('main.chargers') }}" id="filterForm">
+    <input type="hidden" name="lat" id="filterLat" value="{{ request.args.get('lat', '') }}">
+    <input type="hidden" name="lng" id="filterLng" value="{{ request.args.get('lng', '') }}">
+
+    <div class="row g-3">
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="fQ">Search</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="search" class="form-control" id="fQ" name="q" value="{{ request.args.get('q', '') }}" placeholder="Name, area, connector…">
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label" for="fCity">City</label>
+        <select class="form-select" id="fCity" name="city">
+          <option value="">All cities</option>
+          {% for c in cities %}
+            <option value="{{ c }}" {{ 'selected' if request.args.get('city') == c }}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="fConnector">Connector</label>
+        <select class="form-select" id="fConnector" name="connector">
+          <option value="">Any connector</option>
+          {% for ct in connector_types %}
+            <option value="{{ ct }}" {{ 'selected' if request.args.get('connector') == ct }}>{{ ct }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-3">
+        <label class="form-label" for="fSort">Sort by</label>
+        <select class="form-select" id="fSort" name="sort">
+          {% for value, label in sort_options %}
+            <option value="{{ value }}" {{ 'selected' if (request.args.get('sort', '') == value) }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <label class="form-label" for="fDate">Date</label>
+        <input type="date" class="form-control" id="fDate" name="date" value="{{ request.args.get('date', '') }}" min="{{ today_iso }}" max="{{ max_date_iso }}">
+      </div>
+      <div class="col-3 col-lg-2">
+        <label class="form-label" for="fStart">From</label>
+        <input type="time" class="form-control" id="fStart" name="start" value="{{ request.args.get('start', '') }}">
+      </div>
+      <div class="col-3 col-lg-2">
+        <label class="form-label" for="fEnd">To</label>
+        <input type="time" class="form-control" id="fEnd" name="end" value="{{ request.args.get('end', '') }}">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label" for="fPower">Min power</label>
+        <select class="form-select" id="fPower" name="min_power">
+          <option value="">Any power</option>
+          {% for p in ['3.3', '7.4', '11', '22', '30'] %}
+            <option value="{{ p }}" {{ 'selected' if request.args.get('min_power') == p }}>≥ {{ p }} kW</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label" for="fPrice">Max price</label>
+        <select class="form-select" id="fPrice" name="max_price">
+          <option value="">Any price</option>
+          {% for p in ['12', '15', '18', '22'] %}
+            <option value="{{ p }}" {{ 'selected' if request.args.get('max_price') == p }}>≤ ₹{{ p }} / kWh</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label" for="fRadius">Within</label>
+        <select class="form-select" id="fRadius" name="radius">
+          <option value="">Any distance</option>
+          {% for r in radius_options %}
+            <option value="{{ r }}" {{ 'selected' if request.args.get('radius') == r|string }}>{{ r }} km</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3" style="border-top: 1px dashed var(--line);">
+      <button type="submit" class="btn btn-accent"><i class="bi bi-funnel-fill me-1"></i>Apply filters</button>
+      <button type="button" class="btn btn-soft" id="geoLocateBtn"><i class="bi bi-crosshair me-1"></i>Use my location</button>
+      <a class="btn btn-soft" href="{{ url_for('main.chargers') }}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+      {% if has_coords %}
+        <span class="location-badge"><i class="bi bi-geo-alt-fill"></i>Located · {{ '%.3f'|format(center[0]) }}, {{ '%.3f'|format(center[1]) }}</span>
+        <a class="small" href="{{ clear_location_url }}">Clear location</a>
+      {% endif %}
+      <span class="small text-muted-c ms-auto d-none d-md-inline"><i class="bi bi-info-circle me-1"></i>Select a date with From &amp; To times to see only free slots.</span>
+    </div>
+  </form>
+
+  {# ------------------------------ RESULTS ------------------------------ #}
+  <div class="row g-4">
+    <div class="col-lg-7 order-lg-1">
+      <div class="results-head">
+        <h2>
+          <i class="bi bi-ev-station text-accent me-1"></i>
+          {{ results|length }} charger{{ '' if results|length == 1 else 's' }} found
+          {% if has_coords %}<span class="small text-muted-c fw-normal ms-1">· nearest first</span>{% endif %}
+        </h2>
+        {% if request.args.get('date') or request.args.get('q') or request.args.get('connector') or request.args.get('city') or request.args.get('max_price') or request.args.get('min_power') %}
+          <div class="chips-row">
+            {% if request.args.get('q') %}<span class="filter-chip"><i class="bi bi-search"></i>{{ request.args.get('q') }}</span>{% endif %}
+            {% if request.args.get('city') %}<span class="filter-chip"><i class="bi bi-geo-alt"></i>{{ request.args.get('city') }}</span>{% endif %}
+            {% if request.args.get('connector') %}<span class="filter-chip"><i class="bi bi-plug"></i>{{ request.args.get('connector') }}</span>{% endif %}
+            {% if request.args.get('date') %}
+              <span class="filter-chip"><i class="bi bi-calendar3"></i>{{ request.args.get('date') }}{% if request.args.get('start') and request.args.get('end') %} · {{ request.args.get('start') }}–{{ request.args.get('end') }}{% endif %}</span>
+            {% endif %}
+            {% if request.args.get('max_price') %}<span class="filter-chip"><i class="bi bi-cash"></i>≤ ₹{{ request.args.get('max_price') }}/kWh</span>{% endif %}
+            {% if request.args.get('min_power') %}<span class="filter-chip"><i class="bi bi-lightning"></i>≥ {{ request.args.get('min_power') }} kW</span>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="row g-3">
+        {% for item in results %}
+          <div class="col-12 col-xl-6">
+            {{ charger_card(item) }}
+          </div>
+        {% else %}
+          <div class="col-12">
+            <div class="cs-card empty-state">
+              <div class="es-ico"><i class="bi bi-search"></i></div>
+              <h3>No chargers match these filters</h3>
+              <p>Try widening your search: remove the date or time filter, raise the max price, or clear the location radius.</p>
+              <a class="btn btn-accent" href="{{ url_for('main.chargers') }}">Clear all filters</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-5 order-lg-2">
+      <div class="map-panel">
+        <div class="cs-card p-2">
+          <div id="searchMap" class="map-box map-box-lg map-dark" role="application" aria-label="Map of chargers"></div>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-2 py-2 small text-muted-c">
+            <span><i class="bi bi-pin-map-fill text-accent me-1"></i>{{ results|length }} charger{{ '' if results|length == 1 else 's' }} on the map</span>
+            <span>Click a pin for details</span>
+          </div>
+        </div>
+        <div class="alert-soft mt-3">
+          <i class="bi bi-compass text-accent me-1"></i>
+          Map data © OpenStreetMap contributors. Allow location access and press <strong>Use my location</strong> to measure real distances.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="search-data" type="application/json">{{ {"points": points, "center": center, "hasCoords": has_coords}|tojson }}</script>
+{% endblock %}

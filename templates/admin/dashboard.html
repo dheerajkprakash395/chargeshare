@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pay_badge %}
+{% block title %}Admin Overview{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-shield-lock"></i> Admin console</span>
+      <h1>Platform overview</h1>
+      <p>Monitor users, listings, bookings, payments and complaints across ChargeShare.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-soft" href="{{ url_for('admin.users') }}"><i class="bi bi-people me-1"></i>Manage users</a>
+      <a class="btn btn-accent" href="{{ url_for('admin.complaints', status='open') }}"><i class="bi bi-flag me-1"></i>Open complaints ({{ stats.open_complaints }})</a>
+    </div>
+  </div>
+
+  {# ------------------------------- KPIs ------------------------------- #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-info"><i class="bi bi-people-fill"></i></span>
+        <div>
+          <div class="kpi-label">Total accounts</div>
+          <div class="kpi-value">{{ stats.users }}</div>
+          <div class="kpi-sub">{{ stats.ev_owners }} EV owners · {{ stats.hosts }} hosts{% if stats.suspended_users %} · {{ stats.suspended_users }} suspended{% endif %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico"><i class="bi bi-ev-station-fill"></i></span>
+        <div>
+          <div class="kpi-label">Active listings</div>
+          <div class="kpi-value">{{ stats.active_listings }}<span class="fs-6 text-muted-c fw-normal"> / {{ stats.listings }}</span></div>
+          <div class="kpi-sub">{{ stats.listings - stats.active_listings }} paused or suspended</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-warn"><i class="bi bi-calendar2-check-fill"></i></span>
+        <div>
+          <div class="kpi-label">Total bookings</div>
+          <div class="kpi-value">{{ stats.bookings }}</div>
+          <div class="kpi-sub">{{ stats.completed }} completed · {{ stats.pending }} pending approval</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-purple"><i class="bi bi-cash-stack"></i></span>
+        <div>
+          <div class="kpi-label">Paid booking value</div>
+          <div class="kpi-value">{{ stats.gross_paid|inr }}</div>
+          <div class="kpi-sub">{{ stats.completed_value|inr }} from completed sessions</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ------------------------------ CHARTS ------------------------------ #}
+  <div class="row g-4 mb-4">
+    <div class="col-lg-4">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head"><h2><i class="bi bi-pie-chart"></i> Bookings by status</h2></div>
+        {% set max_status = (status_breakdown|map(attribute='count')|max) or 1 %}
+        {% for row in status_breakdown %}
+          <div class="bar-row">
+            <span class="bar-label">{{ status_badge(row.status) }}</span>
+            <div class="bar-track"><div class="bar-fill fill-{{ row.status }}" style="width: {{ (row.count / max_status * 100)|round(1) }}%;"></div></div>
+            <span class="bar-value">{{ row.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head"><h2><i class="bi bi-graph-up"></i> New requests · 7 days</h2></div>
+        <div class="chart-cols">
+          {% for d in days %}
+            <div class="day-col" title="{{ d.date }}: {{ d.count }} booking{{ '' if d.count == 1 else 's' }}">
+              <span class="day-count">{{ d.count }}</span>
+              <div class="day-bar-track"><div class="day-bar" style="height: {{ [d.pct, 4]|max }}%;"></div></div>
+              <span class="day-label">{{ d.label }}<br>{{ d.date.split(' ')[0] }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head"><h2><i class="bi bi-people"></i> Community</h2></div>
+        {% set max_role = ([role_counts.ev_owner, role_counts.homeowner, role_counts.admin]|max) or 1 %}
+        <div class="bar-row">
+          <span class="bar-label"><i class="bi bi-ev-front text-accent"></i> EV owners</span>
+          <div class="bar-track"><div class="bar-fill" style="width: {{ (role_counts.ev_owner / max_role * 100)|round(1) }}%;"></div></div>
+          <span class="bar-value">{{ role_counts.ev_owner }}</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label"><i class="bi bi-house-heart text-accent"></i> Hosts</span>
+          <div class="bar-track"><div class="bar-fill fill-approved" style="width: {{ (role_counts.homeowner / max_role * 100)|round(1) }}%;"></div></div>
+          <span class="bar-value">{{ role_counts.homeowner }}</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label"><i class="bi bi-shield-lock text-accent"></i> Admins</span>
+          <div class="bar-track"><div class="bar-fill fill-rejected" style="width: {{ (role_counts.admin / max_role * 100)|round(1) }}%;"></div></div>
+          <span class="bar-value">{{ role_counts.admin }}</span>
+        </div>
+        <div class="alert-soft mt-3 mb-0">
+          <i class="bi bi-exclamation-octagon text-warning me-1"></i>{{ stats.suspended_users }} suspended account{{ '' if stats.suspended_users == 1 else 's' }} · {{ stats.open_complaints }} unresolved complaint{{ '' if stats.open_complaints == 1 else 's' }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# --------------------------- BOOKINGS + ACTIVITY --------------------------- #}
+  <div class="row g-4 mb-4">
+    <div class="col-xl-7">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head">
+          <h2><i class="bi bi-calendar2-week"></i> Recent bookings</h2>
+          <a class="small fw-semibold" href="{{ url_for('admin.bookings') }}">Monitor all bookings <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr><th>Booking</th><th>Charger / host</th><th>When</th><th>Status</th><th>Payment</th><th class="t-right">Est. cost</th></tr>
+            </thead>
+            <tbody>
+              {% for b in recent_bookings %}
+                <tr>
+                  <td><div class="t-main">#{{ b.id }} · {{ b.ev_owner.name }}</div><div class="t-sub">requested {{ b.created_at|short_date }}</div></td>
+                  <td><div class="t-main">{{ b.charger.title }}</div><div class="t-sub">Host: {{ b.charger.owner.name }}</div></td>
+                  <td><div>{{ b.booking_date|short_date }}</div><div class="t-sub">{{ b.start_time|clock }} – {{ b.end_time|clock }}</div></td>
+                  <td>{{ status_badge(b.status) }}</td>
+                  <td>{{ pay_badge(b) }}</td>
+                  <td class="t-right fw-bold">{{ b.estimated_cost|inr }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" class="text-center text-muted-c py-4">No bookings on the platform yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head"><h2><i class="bi bi-activity"></i> Latest platform activity</h2></div>
+        <ul class="activity-list">
+          {% for a in activity %}
+            <li class="activity-item">
+              <span class="activity-ico tone-{{ a.tone }}"><i class="bi {{ a.icon }}"></i></span>
+              <div>
+                <div class="activity-text">
+                  {% if a.url %}<a href="{{ a.url }}" style="color: inherit;">{{ a.text }}</a>{% else %}{{ a.text }}{% endif %}
+                </div>
+                <div class="activity-when">{{ a.when|datetime }}</div>
+              </div>
+            </li>
+          {% else %}
+            <li class="text-muted-c small">No activity yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  {# ------------------------- TOP CHARGERS + COMPLAINTS ------------------------- #}
+  <div class="row g-4">
+    <div class="col-xl-7">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head">
+          <h2><i class="bi bi-trophy"></i> Most booked chargers</h2>
+          <a class="small fw-semibold" href="{{ url_for('admin.listings') }}">Manage listings <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead><tr><th>Charger</th><th>Host</th><th>Bookings</th><th>Completed</th><th class="t-right">Completed value</th></tr></thead>
+            <tbody>
+              {% for row in top_chargers %}
+                <tr>
+                  <td>
+                    <div class="t-main"><a href="{{ url_for('main.charger_detail', charger_id=row.charger.id) }}" style="color: var(--text);">{{ row.charger.title }}</a></div>
+                    <div class="t-sub">{{ row.charger.city }} · {{ '%g'|format(row.charger.price_per_kwh) }} / kWh</div>
+                  </td>
+                  <td>{{ row.charger.owner.name }}</td>
+                  <td>{{ row.bookings }}</td>
+                  <td>{{ row.completed }}</td>
+                  <td class="t-right fw-bold text-accent">{{ row.revenue|inr }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" class="text-center text-muted-c py-4">No chargers listed yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head">
+          <h2><i class="bi bi-flag"></i> Latest complaints</h2>
+          <a class="small fw-semibold" href="{{ url_for('admin.complaints') }}">Handle complaints <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        {% for c in recent_complaints %}
+          <div class="pb-3 mb-3" style="{{ 'border-bottom: 1px dashed var(--line);' if not loop.last }}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <div class="fw-semibold small">{{ c.subject }}</div>
+              <span class="st st-complaint-{{ c.status }}">{{ c.status.replace('_', ' ')|title }}</span>
+            </div>
+            <div class="small text-muted-c">{{ c.user.name }} · {{ c.created_at|short_date }}</div>
+          </div>
+        {% else %}
+          <div class="alert-soft"><i class="bi bi-check2-circle text-accent me-1"></i>No complaints have been submitted.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pay_badge %}
+{% block title %}Monitor Bookings{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-calendar2-range"></i> Admin · Bookings</span>
+      <h1>Monitor bookings</h1>
+      <p>Every booking request across the marketplace, with its approval and simulated payment status.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Overview</a>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <ul class="nav nav-pills cs-tabs">
+      {% set tab_labels = {'all': 'All', 'pending': 'Pending', 'approved': 'Approved', 'completed': 'Completed', 'rejected': 'Rejected', 'cancelled': 'Cancelled'} %}
+      {% for t in tabs %}
+        <li class="nav-item">
+          <a class="nav-link {{ 'active' if status == t }}" href="{{ url_for('admin.bookings', status=t, q=q) }}">{{ tab_labels[t] }} <span class="tab-count">{{ counts[t] }}</span></a>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <form class="d-flex gap-2" method="get" action="{{ url_for('admin.bookings') }}" style="max-width: 360px; width: 100%;">
+      <input type="hidden" name="status" value="{{ status }}">
+      <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Search owner, host, charger…" aria-label="Search bookings">
+      <button class="btn btn-soft" type="submit"><i class="bi bi-search"></i></button>
+      {% if q %}<a class="btn btn-soft" href="{{ url_for('admin.bookings', status=status) }}" title="Clear search"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </form>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <span class="filter-chip"><i class="bi bi-list-ol"></i>{{ bookings|length }} booking{{ '' if bookings|length == 1 else 's' }} shown</span>
+    <span class="filter-chip"><i class="bi bi-cash-stack"></i>Estimated value: {{ total_value|inr }}</span>
+    {% if q %}<span class="filter-chip"><i class="bi bi-search"></i>“{{ q }}”</span>{% endif %}
+  </div>
+
+  <div class="cs-table-wrap">
+    <table class="cs-table">
+      <thead>
+        <tr>
+          <th>Booking</th>
+          <th>EV owner</th>
+          <th>Charger / host</th>
+          <th>Date &amp; time</th>
+          <th>Energy</th>
+          <th>Status</th>
+          <th>Payment</th>
+          <th class="t-right">Est. cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+          <tr>
+            <td>
+              <div class="t-main">#{{ b.id }}</div>
+              <div class="t-sub">requested {{ b.created_at|short_date }}</div>
+            </td>
+            <td>
+              <div class="t-main">{{ b.ev_owner.name }}</div>
+              <div class="t-sub">{{ b.ev_owner.email }}</div>
+            </td>
+            <td>
+              <div class="t-main"><a href="{{ url_for('main.charger_detail', charger_id=b.charger.id) }}" style="color: var(--text);">{{ b.charger.title }}</a></div>
+              <div class="t-sub">Host: {{ b.charger.owner.name }} · {{ b.charger.city }}</div>
+            </td>
+            <td>
+              <div>{{ b.booking_date|pretty_date }}</div>
+              <div class="t-sub">{{ b.start_time|clock }} – {{ b.end_time|clock }} ({{ b.duration_label }})</div>
+            </td>
+            <td>{{ '%g'|format(b.energy_kwh) }} kWh</td>
+            <td>{{ status_badge(b.status) }}</td>
+            <td>
+              {{ pay_badge(b) }}
+              {% if b.payment_ref %}<div class="t-sub mt-1"><code>{{ b.payment_ref }}</code></div>{% endif %}
+            </td>
+            <td class="t-right fw-bold text-accent">{{ b.estimated_cost|inr }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted-c py-5">No bookings match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% from "_macros.html" import star_rating %}
+{% block title %}{{ charger.title }}{% endblock %}
+
+{% block content %}
+<div class="container detail-hero">
+  <a href="{{ url_for('main.chargers') }}" class="small fw-semibold"><i class="bi bi-arrow-left me-1"></i>Back to charger search</a>
+
+  {% if not charger.is_active %}
+    <div class="cs-alert cs-alert-warning mt-3">
+      <i class="bi bi-pause-circle-fill me-2"></i>
+      <span>This listing is currently paused and hidden from EV owners.{% if is_owner or is_admin %} You can see it because you are the host or an administrator.{% endif %}</span>
+    </div>
+  {% endif %}
+
+  <div class="row g-4 mt-1">
+    {# ============================== LEFT COLUMN ============================== #}
+    <div class="col-lg-7">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="spec"><i class="bi bi-plug-fill"></i>{{ charger.connector_type }}</span>
+        <span class="spec"><i class="bi bi-lightning-charge-fill"></i>{{ '%g'|format(charger.power_kw) }} kW</span>
+        <span class="spec"><i class="bi bi-geo-alt-fill"></i>{{ charger.city }}{% if charger.state %}, {{ charger.state }}{% endif %}</span>
+        {% if charger.rating_count %}
+          {{ star_rating(charger.avg_rating, charger.rating_count) }}
+        {% else %}
+          <span class="rating-inline rating-new"><i class="bi bi-star"></i>No ratings yet</span>
+        {% endif %}
+      </div>
+
+      <h1 class="detail-title">{{ charger.title }}</h1>
+      <p class="detail-loc mb-3"><i class="bi bi-geo-alt-fill"></i><span>{{ charger.address }}{% if charger.pincode %}, {{ charger.pincode }}{% endif %}, {{ charger.city }}{% if charger.state %}, {{ charger.state }}{% endif %}</span></p>
+
+      <div class="cs-card cs-card-pad mb-4">
+        <h2 class="detail-section-title mt-0"><i class="bi bi-info-circle"></i>About this charger</h2>
+        <p class="mb-3">{{ charger.description or 'The host has not added a description yet.' }}</p>
+
+        <div class="info-grid">
+          <div class="info-item">
+            <div class="ii-label">Connector</div>
+            <div class="ii-value"><i class="bi bi-plug-fill"></i>{{ charger.connector_type }}</div>
+          </div>
+          <div class="info-item">
+            <div class="ii-label">Charging speed</div>
+            <div class="ii-value"><i class="bi bi-lightning-charge-fill"></i>{{ '%g'|format(charger.power_kw) }} kW</div>
+            <div class="ii-sub">Up to {{ '%.1f'|format(charger.power_kw) }} kWh per hour</div>
+          </div>
+          <div class="info-item">
+            <div class="ii-label">Price</div>
+            <div class="ii-value"><i class="bi bi-cash-coin"></i>₹{{ '%g'|format(charger.price_per_kwh) }} / kWh</div>
+            <div class="ii-sub">Set by the host</div>
+          </div>
+          <div class="info-item">
+            <div class="ii-label">Host</div>
+            <div class="ii-value"><i class="bi bi-person-check-fill"></i>{{ charger.owner.name }}</div>
+            <div class="ii-sub">Sharing since {{ charger.owner.created_at.strftime('%b %Y') }}</div>
+          </div>
+        </div>
+
+        <h2 class="detail-section-title"><i class="bi bi-calendar-week"></i>Availability</h2>
+        <div class="schedule-box">
+          <span class="sb-item"><i class="bi bi-clock-history"></i><strong>{{ charger.schedule_label }}</strong></span>
+          <span class="sb-item"><i class="bi bi-calendar2-range"></i>{{ charger.days_label }}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          {% for d in day_names %}
+            {% set idx = loop.index0 %}
+            <span class="spec" style="{{ 'opacity:.95' if idx in charger.day_list else 'opacity:.35' }}">{{ d }}</span>
+          {% endfor %}
+        </div>
+
+        {% if charger.instructions %}
+          <h2 class="detail-section-title"><i class="bi bi-signpost-2"></i>Host's instructions</h2>
+          <p class="mb-0 p-3" style="background: rgba(7, 25, 16, .55); border: 1px dashed var(--line); border-radius: 13px;">{{ charger.instructions }}</p>
+        {% endif %}
+      </div>
+
+      <div class="cs-card cs-card-pad mb-4">
+        <div class="section-head mb-2">
+          <h2><i class="bi bi-map"></i>Location</h2>
+          <span class="small text-muted-c"><i class="bi bi-pin-map me-1"></i>{{ '%.4f'|format(charger.lat) }}, {{ '%.4f'|format(charger.lng) }}</span>
+        </div>
+        <div id="detailMap" class="map-box map-box-sm map-dark" role="application" aria-label="Map showing charger location"></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+          <span class="small text-muted-c">Exact location is shared after your booking is approved.</span>
+          <a class="small fw-semibold" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ charger.lat }}&mlon={{ charger.lng }}#map=16/{{ charger.lat }}/{{ charger.lng }}">
+            Open in OpenStreetMap <i class="bi bi-box-arrow-up-right ms-1"></i>
+          </a>
+        </div>
+      </div>
+
+      <div class="cs-card cs-card-pad">
+        <div class="section-head mb-3">
+          <h2><i class="bi bi-star-half"></i>Reviews <span class="tab-count">{{ reviews|length }}</span></h2>
+          {% if charger.rating_count %}{{ star_rating(charger.avg_rating, charger.rating_count) }}{% endif %}
+        </div>
+        {% for r in reviews %}
+          <div class="review-card">
+            <div class="review-head">
+              <span class="avatar">{{ r.ev_owner.initials }}</span>
+              <div>
+                <div class="name">{{ r.ev_owner.name }}</div>
+                <div class="when">Charged on {{ r.booking.booking_date|short_date }}</div>
+              </div>
+              <span class="review-stars" aria-label="{{ r.stars }} out of 5 stars">
+                {% for i in range(5) %}<i class="bi {{ 'bi-star-fill' if i < r.stars else 'bi-star' }}"></i>{% endfor %}
+              </span>
+            </div>
+            {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+          </div>
+        {% else %}
+          <div class="alert-soft">
+            <i class="bi bi-chat-square-text text-accent me-1"></i>
+            No reviews yet. Reviews are added by EV owners after a completed charging session.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# ============================== RIGHT COLUMN ============================== #}
+    <div class="col-lg-5">
+      <div class="booking-panel" id="booking">
+        <div class="cs-card">
+          <div class="bp-head">
+            <div>
+              <div class="small text-muted-c">Price</div>
+              <div class="price">₹{{ '%g'|format(charger.price_per_kwh) }}<span class="fs-6 fw-semibold text-muted-c"> / kWh</span></div>
+            </div>
+            <div class="text-end">
+              {% if charger.rating_count %}
+                {{ star_rating(charger.avg_rating) }}
+                <div class="small text-muted-c">{{ charger.rating_count }} review{{ '' if charger.rating_count == 1 else 's' }}</div>
+              {% else %}
+                <span class="st st-approved"><i class="bi bi-lightning-charge-fill"></i>New</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="bp-body">
+            {% if not charger.is_active %}
+              <div class="alert-soft"><i class="bi bi-pause-circle me-1"></i>This charger is paused and cannot accept new bookings.</div>
+              {% if is_owner %}
+                <a class="btn btn-accent w-100 mt-3" href="{{ url_for('owner.charger_edit', charger_id=charger.id) }}"><i class="bi bi-pencil-square me-1"></i>Edit or reactivate listing</a>
+              {% endif %}
+
+            {% elif not current_user %}
+              <h2 class="h6 fw-bold mb-2">Log in to request a booking</h2>
+              <p class="small text-muted-c">Create a free EV owner account to book this slot, pay in test mode and rate your session.</p>
+              <div class="d-grid gap-2">
+                <a class="btn btn-accent" href="{{ url_for('auth.login', next=url_for('main.charger_detail', charger_id=charger.id) ~ '#booking') }}">Log in to book</a>
+                <a class="btn btn-outline-accent" href="{{ url_for('auth.register', role='ev_owner') }}">Create EV owner account</a>
+              </div>
+
+            {% elif current_user.role == 'homeowner' %}
+              {% if is_owner %}
+                <div class="alert-soft mb-3"><i class="bi bi-house-check text-accent me-1"></i>This is your listing. Manage requests and availability from your dashboard.</div>
+                <div class="d-grid gap-2">
+                  <a class="btn btn-accent" href="{{ url_for('owner.charger_edit', charger_id=charger.id) }}"><i class="bi bi-pencil-square me-1"></i>Edit listing</a>
+                  <a class="btn btn-outline-accent" href="{{ url_for('owner.bookings') }}">View booking requests</a>
+                </div>
+              {% else %}
+                <div class="alert-soft"><i class="bi bi-info-circle me-1"></i>You are logged in as a homeowner. Bookings can only be made from an EV owner account.</div>
+              {% endif %}
+
+            {% elif current_user.role == 'admin' %}
+              <div class="alert-soft"><i class="bi bi-shield-lock me-1"></i>You are viewing this listing as an administrator. Bookings can only be made by EV owner accounts.</div>
+              <a class="btn btn-outline-accent w-100 mt-3" href="{{ url_for('admin.listings') }}">Back to listing management</a>
+
+            {% else %}
+              {# EV owner booking form #}
+              <form method="post" action="{{ url_for('bookings.create', charger_id=charger.id) }}" id="bookingForm"
+                    data-price="{{ charger.price_per_kwh }}" data-power="{{ charger.power_kw }}"
+                    data-min-from="{{ charger.available_from.strftime('%H:%M') }}" data-max-to="{{ charger.available_to.strftime('%H:%M') }}"
+                    data-today="{{ today_iso }}" data-booked-url="{{ url_for('main.api_booked_slots', charger_id=charger.id) }}">
+                <div class="mb-3">
+                  <label class="form-label" for="booking_date">Booking date</label>
+                  <input type="date" class="form-control" id="booking_date" name="booking_date" min="{{ today_iso }}" max="{{ max_date_iso }}" required>
+                  <div class="quick-dates">
+                    <button type="button" class="quick-date js-quick-date" data-offset="0">Today</button>
+                    <button type="button" class="quick-date js-quick-date" data-offset="1">Tomorrow</button>
+                    <button type="button" class="quick-date js-quick-date" data-offset="2">In 2 days</button>
+                  </div>
+                </div>
+
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label" for="start_time">Start time</label>
+                    <input type="time" class="form-control" id="start_time" name="start_time" min="{{ charger.available_from.strftime('%H:%M') }}" max="{{ charger.available_to.strftime('%H:%M') }}" step="900" required>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label" for="end_time">End time</label>
+                    <input type="time" class="form-control" id="end_time" name="end_time" min="{{ charger.available_from.strftime('%H:%M') }}" max="{{ charger.available_to.strftime('%H:%M') }}" step="900" required>
+                  </div>
+                </div>
+                <div class="form-text mb-2"><i class="bi bi-clock me-1"></i>Host's hours: {{ charger.schedule_label }} · {{ charger.days_label }}</div>
+
+                <div class="mb-3">
+                  <div class="small text-muted-c mb-1"><i class="bi bi-calendar-x me-1"></i>Already booked on this day (Kochi time):</div>
+                  <div id="busySlots" class="busy-slots"><span class="small text-muted-c">Pick a date to check existing bookings.</span></div>
+                </div>
+
+                <div class="mb-2">
+                  <label class="form-label" for="energy_kwh">Energy required (kWh)</label>
+                  <input type="number" class="form-control" id="energy_kwh" name="energy_kwh" min="0.5" step="0.5" placeholder="e.g. 12" required>
+                  <div class="quick-dates">
+                    <button type="button" class="quick-date js-energy-quick" data-energy="5">5 kWh</button>
+                    <button type="button" class="quick-date js-energy-quick" data-energy="10">10 kWh</button>
+                    <button type="button" class="quick-date js-energy-quick" data-energy="15">15 kWh</button>
+                    <button type="button" class="quick-date js-energy-quick" data-energy="20">20 kWh</button>
+                  </div>
+                </div>
+
+                <div class="estimate-box" aria-live="polite">
+                  <div class="estimate-row"><span>Duration</span><strong id="estDuration">—</strong></div>
+                  <div class="estimate-row"><span>Max energy this slot</span><strong id="estMax">—</strong></div>
+                  <div class="estimate-row"><span>Rate</span><strong>₹{{ '%g'|format(charger.price_per_kwh) }} / kWh</strong></div>
+                  <div class="estimate-total">
+                    <span class="label">Estimated cost</span>
+                    <span class="value" id="estCost">₹0.00</span>
+                  </div>
+                  <p class="estimate-hint" id="estHint">Estimated cost = energy required × price per kWh.</p>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label" for="note">Note for the host <span class="text-muted-c fw-normal">(optional)</span></label>
+                  <textarea class="form-control" id="note" name="note" rows="2" maxlength="280" placeholder="Vehicle model, arrival time, anything the host should know…"></textarea>
+                </div>
+
+                <button class="btn btn-accent btn-lg w-100" type="submit"><i class="bi bi-calendar2-plus me-1"></i>Request booking</button>
+                <p class="form-text text-center mt-2 mb-0"><i class="bi bi-shield-check me-1"></i>No payment now — you pay after the host approves. Payments are simulated.</p>
+              </form>
+            {% endif %}
+          </div>
+
+          <div class="px-4 py-3 d-flex align-items-center gap-3" style="border-top: 1px solid var(--line);">
+            <span class="avatar">{{ charger.owner.initials }}</span>
+            <div class="flex-grow-1">
+              <div class="fw-semibold small">{{ charger.owner.name }}</div>
+              <div class="small text-muted-c">Host · usually responds within a few hours</div>
+            </div>
+            <i class="bi bi-patch-check-fill text-accent" title="Registered host"></i>
+          </div>
+        </div>
+
+        <div class="alert-soft mt-3">
+          <i class="bi bi-lightbulb text-accent me-1"></i>
+          <strong>Tip:</strong> Energy required is how much charge you need, not your battery size. A 40 kWh battery charged from 20% to 80% needs about 24 kWh.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="detail-data" type="application/json">{{ {"point": point}|tojson }}</script>
+{% endblock %}

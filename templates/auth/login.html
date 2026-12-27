@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+<div class="container auth-wrap">
+  <div class="row justify-content-center">
+    <div class="col-xl-10">
+      <div class="cs-card auth-card">
+        <div class="row g-0">
+          <div class="col-lg-5 d-none d-lg-block">
+            <div class="auth-side">
+              <div>
+                <span class="hero-badge mb-3"><span class="pulse"></span> Welcome back</span>
+                <h2>Charge smarter with your neighbourhood.</h2>
+                <ul class="side-points">
+                  <li><i class="bi bi-search"></i><span>Find home chargers near you with live prices and availability.</span></li>
+                  <li><i class="bi bi-calculator"></i><span>Know your estimated charging cost before you book.</span></li>
+                  <li><i class="bi bi-lightning-charge"></i><span>Hosts earn from completed sessions, EV owners charge with confidence.</span></li>
+                </ul>
+              </div>
+              <p class="small text-muted-c mb-0 mt-4"><i class="bi bi-shield-check me-1"></i> Demo prototype · Payments run in simulated test mode.</p>
+            </div>
+          </div>
+
+          <div class="col-lg-7">
+            <div class="auth-form">
+              <h1>Log in to ChargeShare</h1>
+              <p class="text-muted-c mb-4">Use your email and password to continue.</p>
+
+              <form method="post" action="{{ url_for('auth.login') }}">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <div class="mb-3">
+                  <label class="form-label" for="loginEmail">Email address</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input type="email" class="form-control" id="loginEmail" name="email" value="{{ email }}" placeholder="you@example.com" required autofocus>
+                  </div>
+                </div>
+                <div class="mb-4">
+                  <label class="form-label" for="loginPassword">Password</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Enter your password" required>
+                    <button class="btn btn-soft toggle-password" type="button" data-target="loginPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+                  </div>
+                </div>
+                <button class="btn btn-accent btn-lg w-100" type="submit">Log in <i class="bi bi-arrow-right ms-1"></i></button>
+              </form>
+
+              <p class="text-center text-muted-c mt-3 mb-0 small-c">
+                New to ChargeShare? <a href="{{ url_for('auth.register') }}" class="fw-semibold">Create an account</a>
+              </p>
+
+              <div class="demo-creds">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold small-c"><i class="bi bi-magic text-accent me-1"></i> Demo accounts — click to fill</span>
+                </div>
+                <div class="row g-2">
+                  <div class="col-md-4">
+                    <button type="button" class="demo-chip js-demo-fill h-100 w-100" data-email="arjun@example.com" data-password="Ev@12345">
+                      <i class="bi bi-ev-front text-accent"></i>
+                      <span><span class="dc-role">EV Owner</span><span class="dc-mail">arjun@example.com</span></span>
+                    </button>
+                  </div>
+                  <div class="col-md-4">
+                    <button type="button" class="demo-chip js-demo-fill h-100 w-100" data-email="ravi@example.com" data-password="Host@12345">
+                      <i class="bi bi-house-heart text-accent"></i>
+                      <span><span class="dc-role">Homeowner</span><span class="dc-mail">ravi@example.com</span></span>
+                    </button>
+                  </div>
+                  <div class="col-md-4">
+                    <button type="button" class="demo-chip js-demo-fill h-100 w-100" data-email="admin@chargeshare.in" data-password="Admin@12345">
+                      <i class="bi bi-shield-lock text-accent"></i>
+                      <span><span class="dc-role">Admin</span><span class="dc-mail">admin@chargeshare.in</span></span>
+                    </button>
+                  </div>
+                </div>
+                <p class="form-text mt-2 mb-0">Passwords: <code>Ev@12345</code> (EV owner) · <code>Host@12345</code> (host) · <code>Admin@12345</code> (admin)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

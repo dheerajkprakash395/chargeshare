@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import complaint_badge %}
+{% block title %}Complaints{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-flag"></i> Admin · Support desk</span>
+      <h1>Reports &amp; complaints</h1>
+      <p>Review issues raised by users, write a response and update the complaint status until it is resolved.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Overview</a>
+  </div>
+
+  <ul class="nav nav-pills cs-tabs mb-4">
+    {% set tab_labels = {'all': 'All', 'open': 'Open', 'in_review': 'In review', 'resolved': 'Resolved'} %}
+    {% for t in tabs %}
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if status == t }}" href="{{ url_for('admin.complaints', status=t) }}">{{ tab_labels[t] }} <span class="tab-count">{{ counts[t] }}</span></a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% for c in complaints %}
+    <article class="cs-card complaint-card">
+      <div class="complaint-head">
+        <div>
+          <h2 class="complaint-subject">#{{ c.id }} · {{ c.subject }}</h2>
+          <div class="complaint-by">
+            <i class="bi bi-person me-1"></i>{{ c.user.name }} ({{ c.user.role_label }}) · {{ c.user.email }}
+            {% if c.user.phone %} · {{ c.user.phone }}{% endif %}
+            · submitted {{ c.created_at|datetime }}
+          </div>
+          {% if c.booking %}
+            <div class="complaint-by mt-1">
+              <i class="bi bi-calendar2-check me-1"></i>Related booking
+              <a href="{{ url_for('main.charger_detail', charger_id=c.booking.charger_id) }}">#{{ c.booking.id }} · {{ c.booking.charger.title }}</a>
+              · {{ c.booking.booking_date|short_date }} · {{ c.booking.start_time|clock }} – {{ c.booking.end_time|clock }}
+              ({{ c.booking.status|title }}, {{ c.booking.payment_status|title }})
+            </div>
+          {% endif %}
+        </div>
+        <div class="text-end">
+          {{ complaint_badge(c.status) }}
+          {% if c.resolved_at %}<div class="small text-muted-c mt-1">Resolved {{ c.resolved_at|short_date }}</div>{% endif %}
+        </div>
+      </div>
+
+      <p class="complaint-msg">{{ c.message }}</p>
+
+      {% if c.admin_response %}
+        <div class="complaint-response">
+          <div class="cr-head"><i class="bi bi-shield-check"></i> Admin response{% if c.updated_at %} · updated {{ c.updated_at|datetime }}{% endif %}</div>
+          <p>{{ c.admin_response }}</p>
+        </div>
+      {% endif %}
+
+      <details class="respond-box" {{ 'open' if c.status != 'resolved' }}>
+        <summary><i class="bi bi-reply-fill"></i>{{ 'Update response or status' if c.admin_response else 'Write a response' }} <i class="bi bi-chevron-down ms-1 small"></i></summary>
+        <form method="post" action="{{ url_for('admin.complaint_update', complaint_id=c.id) }}" class="mt-3">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="cstatus{{ c.id }}">Status</label>
+              <select class="form-select" id="cstatus{{ c.id }}" name="status">
+                <option value="open" {{ 'selected' if c.status == 'open' }}>Open</option>
+                <option value="in_review" {{ 'selected' if c.status == 'in_review' }}>In review</option>
+                <option value="resolved" {{ 'selected' if c.status == 'resolved' }}>Resolved</option>
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="cresp{{ c.id }}">Response to the user</label>
+              <textarea class="form-control" id="cresp{{ c.id }}" name="admin_response" rows="3" maxlength="1500" placeholder="Explain what action was taken or ask for more details…">{{ c.admin_response or '' }}</textarea>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <button type="submit" class="btn btn-accent btn-sm"><i class="bi bi-send me-1"></i>Save update</button>
+            <span class="small text-muted-c">A response is required before marking a complaint as resolved.</span>
+          </div>
+        </form>
+      </details>
+    </article>
+  {% else %}
+    <div class="cs-card empty-state">
+      <div class="es-ico"><i class="bi bi-chat-square-dots"></i></div>
+      <h3>No complaints here</h3>
+      <p>There are no complaints with this status.</p>
+      <a class="btn btn-outline-accent" href="{{ url_for('admin.complaints') }}">View all complaints</a>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

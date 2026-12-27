@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Manage Listings{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-ev-station"></i> Admin · Marketplace</span>
+      <h1>Charger listings</h1>
+      <p>Monitor every charger listed on ChargeShare. Suspending a listing hides it from search and new bookings.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Overview</a>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <ul class="nav nav-pills cs-tabs">
+      <li class="nav-item"><a class="nav-link {{ 'active' if state == 'all' }}" href="{{ url_for('admin.listings', state='all', q=q) }}">All <span class="tab-count">{{ counts.all }}</span></a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if state == 'active' }}" href="{{ url_for('admin.listings', state='active', q=q) }}">Live <span class="tab-count">{{ counts.active }}</span></a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if state == 'inactive' }}" href="{{ url_for('admin.listings', state='inactive', q=q) }}">Paused / Suspended <span class="tab-count">{{ counts.inactive }}</span></a></li>
+    </ul>
+
+    <form class="d-flex gap-2" method="get" action="{{ url_for('admin.listings') }}" style="max-width: 360px; width: 100%;">
+      <input type="hidden" name="state" value="{{ state }}">
+      <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Search charger, city or host…" aria-label="Search listings">
+      <button class="btn btn-soft" type="submit"><i class="bi bi-search"></i></button>
+      {% if q %}<a class="btn btn-soft" href="{{ url_for('admin.listings', state=state) }}" title="Clear search"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </form>
+  </div>
+
+  {% for c in chargers %}
+    <article class="cs-card listing-row">
+      <div class="listing-main">
+        <span class="charger-ico"><i class="bi bi-ev-station-fill"></i></span>
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <a class="fw-bold" href="{{ url_for('main.charger_detail', charger_id=c.id) }}" style="color: var(--text);">{{ c.title }}</a>
+            {% if c.is_active %}
+              <span class="st st-completed"><i class="bi bi-broadcast"></i>Live</span>
+            {% else %}
+              <span class="st st-cancelled"><i class="bi bi-pause-circle"></i>Paused / Suspended</span>
+            {% endif %}
+          </div>
+          <div class="small text-muted-c mt-1"><i class="bi bi-geo-alt me-1"></i>{{ c.address }}, {{ c.city }} {{ c.pincode or '' }}</div>
+          <div class="listing-meta">
+            <span><i class="bi bi-person"></i>Host: {{ c.owner.name }} ({{ c.owner.email }})</span>
+            <span><i class="bi bi-plug"></i>{{ c.connector_type }} · {{ '%g'|format(c.power_kw) }} kW</span>
+            <span><i class="bi bi-cash"></i>₹{{ '%g'|format(c.price_per_kwh) }} / kWh</span>
+            <span><i class="bi bi-star-fill text-warning"></i>{{ '%.1f'|format(c.avg_rating) if c.rating_count else 'New' }} ({{ c.rating_count }})</span>
+            <span><i class="bi bi-calendar2-week"></i>{{ c.bookings.count() }} booking{{ '' if c.bookings.count() == 1 else 's' }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="listing-actions">
+        <a class="btn btn-sm btn-soft" href="{{ url_for('main.charger_detail', charger_id=c.id) }}"><i class="bi bi-eye me-1"></i>View</a>
+        <form method="post" action="{{ url_for('admin.charger_toggle', charger_id=c.id) }}"
+              data-confirm="{{ 'Suspend this listing? It will be hidden from EV search.' if c.is_active else 'Re-activate this listing so EV owners can find and book it?' }}">
+          <button type="submit" class="btn btn-sm {{ 'btn-danger-soft' if c.is_active else 'btn-accent' }}">
+            <i class="bi {{ 'bi-slash-circle' if c.is_active else 'bi-check2-circle' }} me-1"></i>{{ 'Suspend listing' if c.is_active else 'Re-activate' }}
+          </button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    <div class="cs-card empty-state">
+      <div class="es-ico"><i class="bi bi-ev-station"></i></div>
+      <h3>No listings found</h3>
+      <p>No charger listings match your filters right now.</p>
+      <a class="btn btn-outline-accent" href="{{ url_for('admin.listings') }}">Clear filters</a>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

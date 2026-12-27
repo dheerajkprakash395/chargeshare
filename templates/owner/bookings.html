@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pay_badge %}
+{% block title %}Booking Requests{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-inbox"></i> Host bookings</span>
+      <h1>Booking requests</h1>
+      <p>Approve or reject pending requests, and mark paid sessions as completed to add them to your earnings.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('owner.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+  </div>
+
+  {% set tab_labels = {'all': 'All', 'pending': 'Pending', 'approved': 'Approved', 'completed': 'Completed', 'rejected': 'Rejected', 'cancelled': 'Cancelled'} %}
+  <ul class="nav nav-pills cs-tabs mb-4">
+    {% for t in tabs %}
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if status == t }}" href="{{ url_for('owner.bookings', status=t) }}">
+          {{ tab_labels[t] }} <span class="tab-count">{{ counts[t] }}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% for b in bookings %}
+    <article class="cs-card booking-card">
+      <div class="booking-top">
+        <div class="d-flex gap-3 align-items-start">
+          <span class="avatar">{{ b.ev_owner.initials }}</span>
+          <div>
+            <div class="fw-bold">{{ b.ev_owner.name }} <span class="small text-muted-c fw-normal">· Booking #{{ b.id }}</span></div>
+            <div class="small text-muted-c">
+              {{ b.ev_owner.email }}{% if b.ev_owner.phone %} · <a href="tel:{{ b.ev_owner.phone }}">{{ b.ev_owner.phone }}</a>{% endif %}
+            </div>
+            <div class="mt-1 small">
+              <a href="{{ url_for('main.charger_detail', charger_id=b.charger.id) }}" class="fw-semibold"><i class="bi bi-ev-station me-1"></i>{{ b.charger.title }}</a>
+            </div>
+          </div>
+        </div>
+        <div class="booking-badges">
+          {{ status_badge(b.status) }}
+          {{ pay_badge(b) }}
+        </div>
+      </div>
+
+      <div class="booking-meta">
+        <span><i class="bi bi-calendar3"></i>{{ b.booking_date|pretty_date }}</span>
+        <span><i class="bi bi-clock"></i>{{ b.start_time|clock }} – {{ b.end_time|clock }} ({{ b.duration_label }})</span>
+        <span><i class="bi bi-lightning-charge-fill"></i>{{ '%g'|format(b.energy_kwh) }} kWh</span>
+        <span><i class="bi bi-plug-fill"></i>{{ b.charger.connector_type }} · {{ '%g'|format(b.charger.power_kw) }} kW</span>
+      </div>
+
+      {% if b.note %}
+        <div class="booking-note"><i class="bi bi-chat-left-text me-1"></i><strong>Note from {{ b.ev_owner.name.split()[0] }}:</strong> {{ b.note }}</div>
+      {% endif %}
+
+      {% if b.rating %}
+        <div class="booking-note mb-2" style="border-style: solid;">
+          <span class="review-stars d-inline-block me-2" style="margin-left: 0;">
+            {% for i in range(5) %}<i class="bi {{ 'bi-star-fill' if i < b.rating.stars else 'bi-star' }}"></i>{% endfor %}
+          </span>
+          <strong>Review from {{ b.ev_owner.name.split()[0] }}:</strong> {{ b.rating.comment or 'No comment added.' }}
+        </div>
+      {% endif %}
+
+      <div class="booking-foot">
+        <div>
+          <div class="booking-cost">
+            <span class="amount">{{ b.estimated_cost|inr }}</span>
+            <span class="cap">estimated host earning · {{ '%g'|format(b.energy_kwh) }} kWh × ₹{{ '%g'|format(b.charger.price_per_kwh) }}/kWh</span>
+          </div>
+          <div class="payment-ref mt-1">
+            <i class="bi bi-clock-history me-1"></i>Requested {{ b.created_at|datetime }}
+            {% if b.payment_ref %} · Ref <code>{{ b.payment_ref }}</code> ({{ b.payment_method }}){% endif %}
+          </div>
+        </div>
+
+        <div class="booking-actions">
+          {% if b.status == 'pending' %}
+            <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='approve') }}">
+              <button type="submit" class="btn btn-accent"><i class="bi bi-check2 me-1"></i>Approve request</button>
+            </form>
+            <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='reject') }}" data-confirm="Reject booking #{{ b.id }} from {{ b.ev_owner.name }}?">
+              <button type="submit" class="btn btn-danger-soft"><i class="bi bi-x-lg me-1"></i>Reject</button>
+            </form>
+          {% elif b.status == 'approved' and b.payment_status == 'paid' %}
+            <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='complete') }}" data-confirm="Mark booking #{{ b.id }} as completed and add {{ b.estimated_cost|inr }} to your earnings?">
+              <button type="submit" class="btn btn-accent"><i class="bi bi-flag me-1"></i>Mark completed</button>
+            </form>
+          {% elif b.status == 'approved' and b.payment_status == 'unpaid' %}
+            <span class="small text-muted-c"><i class="bi bi-hourglass-split me-1"></i>Approved — waiting for {{ b.ev_owner.name.split()[0] }} to complete the simulated payment.</span>
+          {% elif b.status == 'completed' %}
+            <span class="small text-accent"><i class="bi bi-check2-circle me-1"></i>Session completed{% if b.payment_status == 'paid' %} · added to earnings{% endif %}.</span>
+          {% elif b.status == 'rejected' %}
+            <span class="small text-muted-c"><i class="bi bi-x-circle me-1"></i>You rejected this request.</span>
+          {% elif b.status == 'cancelled' %}
+            <span class="small text-muted-c"><i class="bi bi-slash-circle me-1"></i>Cancelled by the EV owner{% if b.payment_status == 'refunded' %} · simulated refund issued{% endif %}.</span>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+  {% else %}
+    <div class="cs-card empty-state">
+      <div class="es-ico"><i class="bi bi-inbox"></i></div>
+      {% if status == 'all' %}
+        <h3>No booking requests yet</h3>
+        <p>When EV owners request a slot at one of your chargers, it will appear here for approval.</p>
+        <a class="btn btn-accent" href="{{ url_for('owner.charger_new') }}">Add a charger</a>
+      {% else %}
+        <h3>No {{ status }} bookings</h3>
+        <p>Nothing with this status right now.</p>
+        <a class="btn btn-outline-accent" href="{{ url_for('owner.bookings') }}">View all requests</a>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

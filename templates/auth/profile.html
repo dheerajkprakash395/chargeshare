@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pay_badge %}
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div class="profile-head mb-0">
+      <span class="avatar avatar-lg">{{ current_user.initials }}</span>
+      <div>
+        <h1 class="mb-1">{{ current_user.name }}</h1>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="st st-role-{{ current_user.role }}"><i class="bi bi-person-badge"></i>{{ role_labels[current_user.role] }}</span>
+          <span class="small text-muted-c">{{ current_user.email }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="text-lg-end">
+      <div class="small text-muted-c">Member since {{ current_user.created_at|short_date }}</div>
+      {% if current_user.role == 'ev_owner' %}
+        <div class="small text-muted-c">{{ own_bookings|length }} booking{{ '' if own_bookings|length == 1 else 's' }} so far</div>
+      {% elif current_user.role == 'homeowner' %}
+        <div class="small text-muted-c">{{ current_user.chargers|length }} charger listing{{ '' if current_user.chargers|length == 1 else 's' }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head mb-3">
+          <h2><i class="bi bi-person-vcard"></i> Account details</h2>
+        </div>
+        <form method="post" action="{{ url_for('auth.profile') }}">
+          <input type="hidden" name="action" value="details">
+          <div class="mb-3">
+            <label class="form-label" for="profileName">Full name</label>
+            <input type="text" class="form-control" id="profileName" name="name" value="{{ current_user.name }}" required maxlength="100">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="profileEmail">Email address</label>
+            <input type="email" class="form-control" id="profileEmail" value="{{ current_user.email }}" disabled>
+            <div class="form-text">Email is used for login and cannot be changed in this prototype.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="profilePhone">Phone number</label>
+            <input type="tel" class="form-control" id="profilePhone" name="phone" value="{{ current_user.phone or '' }}" placeholder="10-digit mobile" maxlength="15">
+            <div class="form-text">Shared with the other party only after a booking is made.</div>
+          </div>
+          <button class="btn btn-accent" type="submit"><i class="bi bi-check2 me-1"></i>Save changes</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head mb-3">
+          <h2><i class="bi bi-shield-lock"></i> Change password</h2>
+        </div>
+        <form method="post" action="{{ url_for('auth.profile') }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3">
+            <label class="form-label" for="currentPassword">Current password</label>
+            <input type="password" class="form-control" id="currentPassword" name="current_password" required autocomplete="current-password">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="newPassword">New password</label>
+            <input type="password" class="form-control" id="newPassword" name="new_password" minlength="8" placeholder="At least 8 characters" required autocomplete="new-password">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="confirmNewPassword">Confirm new password</label>
+            <input type="password" class="form-control" id="confirmNewPassword" name="confirm_password" minlength="8" required autocomplete="new-password">
+          </div>
+          <button class="btn btn-outline-accent" type="submit"><i class="bi bi-key me-1"></i>Update password</button>
+        </form>
+      </div>
+    </div>
+
+    {% if current_user.role == 'ev_owner' and own_bookings %}
+    <div class="col-12">
+      <div class="cs-card cs-card-pad">
+        <div class="section-head mb-3">
+          <h2><i class="bi bi-clock-history"></i> Recent booking activity</h2>
+          <a class="btn btn-sm btn-outline-accent" href="{{ url_for('bookings.mine') }}">All bookings <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr><th>Charger</th><th>Date &amp; time</th><th>Status</th><th>Payment</th><th class="t-right">Est. cost</th></tr>
+            </thead>
+            <tbody>
+              {% for b in own_bookings[:5] %}
+              <tr>
+                <td><div class="t-main">{{ b.charger.title }}</div><div class="t-sub">{{ b.charger.city }}</div></td>
+                <td><div>{{ b.booking_date|pretty_date }}</div><div class="t-sub">{{ b.start_time|clock }} – {{ b.end_time|clock }}</div></td>
+                <td>{{ status_badge(b.status) }}</td>
+                <td>{{ pay_badge(b) }}</td>
+                <td class="t-right fw-bold text-accent">{{ b.estimated_cost|inr }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

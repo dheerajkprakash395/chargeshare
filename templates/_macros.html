@@ -1,0 +1,60 @@
+{% macro status_badge(status) -%}
+  {%- set icons = {'pending': 'bi-hourglass-split', 'approved': 'bi-check-circle-fill', 'rejected': 'bi-x-circle-fill', 'completed': 'bi-flag-fill', 'cancelled': 'bi-slash-circle'} -%}
+  {%- set labels = {'pending': 'Pending approval', 'approved': 'Approved', 'rejected': 'Rejected', 'completed': 'Completed', 'cancelled': 'Cancelled'} -%}
+  <span class="st st-{{ status }}"><i class="bi {{ icons.get(status, 'bi-dot') }}"></i>{{ labels.get(status, status|title) }}</span>
+{%- endmacro %}
+
+{% macro pay_badge(booking) -%}
+  {%- set icons = {'unpaid': 'bi-credit-card', 'paid': 'bi-patch-check-fill', 'refunded': 'bi-arrow-counterclockwise'} -%}
+  <span class="st st-{{ booking.payment_status }}"><i class="bi {{ icons.get(booking.payment_status, 'bi-credit-card') }}"></i>{{ booking.payment_status|title }}</span>
+{%- endmacro %}
+
+{% macro complaint_badge(status) -%}
+  {%- set labels = {'open': 'Open', 'in_review': 'In review', 'resolved': 'Resolved'} -%}
+  {%- set icons = {'open': 'bi-envelope-open', 'in_review': 'bi-search', 'resolved': 'bi-check2-circle'} -%}
+  <span class="st st-complaint-{{ status }}"><i class="bi {{ icons.get(status, 'bi-dot') }}"></i>{{ labels.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro star_rating(value, count=None) -%}
+  <span class="rating-inline" title="{{ '%.1f'|format(value) }} out of 5">
+    <i class="bi bi-star-fill"></i><span>{{ '%.1f'|format(value) }}</span>
+    {% if count is not none %}<span class="rating-count">({{ count }})</span>{% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro charger_card(item) -%}
+  {% set c = item.charger %}
+  {% set distance = item.distance %}
+  <article class="cs-card charger-card h-100">
+    <div class="charger-card-top">
+      <div class="charger-ico"><i class="bi bi-ev-station-fill"></i></div>
+      <div class="d-flex flex-column align-items-end gap-1">
+        {% if c.rating_count %}
+          {{ star_rating(c.avg_rating, c.rating_count) }}
+        {% else %}
+          <span class="rating-inline rating-new"><i class="bi bi-star"></i><span>New listing</span></span>
+        {% endif %}
+        {% if distance is not none %}
+          <span class="distance-chip"><i class="bi bi-geo-alt"></i>{{ '%.1f'|format(distance) }} km away</span>
+        {% endif %}
+      </div>
+    </div>
+    <h3 class="charger-title"><a href="{{ url_for('main.charger_detail', charger_id=c.id) }}">{{ c.title }}</a></h3>
+    <p class="charger-loc"><i class="bi bi-geo-alt"></i>{{ c.address }}, {{ c.city }}</p>
+    <div class="charger-specs">
+      <span class="spec"><i class="bi bi-lightning-charge-fill"></i>{{ '%g'|format(c.power_kw) }} kW</span>
+      <span class="spec"><i class="bi bi-plug-fill"></i>{{ c.connector_type }}</span>
+    </div>
+    <p class="charger-desc">{{ c.description|truncate(108) }}</p>
+    <div class="charger-foot">
+      <div class="price-tag"><span class="price">₹{{ '%g'|format(c.price_per_kwh) }}</span><span class="per">/ kWh</span></div>
+      <a class="btn btn-accent btn-sm" href="{{ url_for('main.charger_detail', charger_id=c.id) }}">View &amp; book <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+  </article>
+{%- endmacro %}
+
+{% macro booking_meta(booking) -%}
+  <i class="bi bi-calendar3"></i> {{ booking.booking_date|pretty_date }}
+  <span class="dot-sep">·</span>
+  <i class="bi bi-clock"></i> {{ booking.start_time|clock }} – {{ booking.end_time|clock }}
+{%- endmacro %}

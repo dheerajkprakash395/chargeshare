@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Earnings Summary{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-graph-up-arrow"></i> Host earnings</span>
+      <h1>Earnings summary</h1>
+      <p>Income from completed and simulated-paid charging sessions across your chargers.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-soft" href="{{ url_for('owner.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+      <a class="btn btn-accent" href="{{ url_for('owner.bookings', status='approved') }}">Approved sessions</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-purple"><i class="bi bi-wallet2"></i></span>
+        <div>
+          <div class="kpi-label">Total earned</div>
+          <div class="kpi-value">{{ total_earned|inr }}</div>
+          <div class="kpi-sub">{{ completed_count }} completed session{{ '' if completed_count == 1 else 's' }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-info"><i class="bi bi-hourglass-split"></i></span>
+        <div>
+          <div class="kpi-label">Pending settlement</div>
+          <div class="kpi-value">{{ pending_settlement|inr }}</div>
+          <div class="kpi-sub">Paid, awaiting completion</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico"><i class="bi bi-calendar2-check"></i></span>
+        <div>
+          <div class="kpi-label">This month</div>
+          <div class="kpi-value">{{ this_month|inr }}</div>
+          <div class="kpi-sub">From completed sessions</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-warn"><i class="bi bi-lightning-charge"></i></span>
+        <div>
+          <div class="kpi-label">Avg. per session</div>
+          <div class="kpi-value">{{ avg_booking|inr }}</div>
+          <div class="kpi-sub">{{ '%g'|format(total_energy) }} kWh delivered in total</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head">
+          <h2><i class="bi bi-bar-chart-line"></i> Monthly earnings</h2>
+          <span class="small text-muted-c">Completed &amp; paid sessions</span>
+        </div>
+        {% for m in monthly %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-baseline mb-1">
+              <span class="fw-semibold small">{{ m.label }} <span class="text-muted-c fw-normal">· {{ m.count }} session{{ '' if m.count == 1 else 's' }} · {{ '%g'|format(m.energy) }} kWh</span></span>
+              <strong class="text-accent">{{ m.total|inr }}</strong>
+            </div>
+            <div class="earn-bar"><span style="width: {{ (m.total / max_monthly * 100)|round(1) }}%;"></span></div>
+          </div>
+        {% else %}
+          <div class="alert-soft"><i class="bi bi-bar-chart me-1"></i>No completed sessions yet. Earnings will appear here once a paid session is marked as completed.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="cs-card cs-card-pad h-100">
+        <div class="section-head">
+          <h2><i class="bi bi-ev-station"></i> Earnings by charger</h2>
+        </div>
+        {% set top_earned = (per_charger|map(attribute='earned')|max) if per_charger else 0 %}
+        {% for row in per_charger %}
+          <div class="pb-3 mb-3" style="{{ 'border-bottom: 1px dashed var(--line);' if not loop.last }}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <a class="fw-semibold small" href="{{ url_for('main.charger_detail', charger_id=row.charger.id) }}" style="color: var(--text);">{{ row.charger.title }}</a>
+              <strong class="text-accent">{{ row.earned|inr }}</strong>
+            </div>
+            <div class="earn-bar mb-1"><span style="width: {{ ((row.earned / top_earned * 100) if top_earned else 0)|round(1) }}%;"></span></div>
+            <div class="small text-muted-c">
+              {{ row.sessions }} session{{ '' if row.sessions == 1 else 's' }} · {{ '%g'|format(row.energy) }} kWh
+              {% if row.pending %} · <span class="text-warning-c">{{ row.pending|inr }} paid, awaiting completion</span>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="alert-soft">Add a charger to start earning.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="cs-card cs-card-pad">
+        <div class="section-head">
+          <h2><i class="bi bi-receipt-cutoff"></i> Recent payouts</h2>
+          <span class="small text-muted-c">Simulated test-mode payments only</span>
+        </div>
+        {% if recent_payouts %}
+          <div class="cs-table-wrap">
+            <table class="cs-table">
+              <thead>
+                <tr><th>Booking</th><th>Charger</th><th>EV owner</th><th>Session date</th><th>Energy</th><th>Payment ref</th><th class="t-right">Amount</th></tr>
+              </thead>
+              <tbody>
+                {% for b in recent_payouts %}
+                  <tr>
+                    <td><span class="t-main">#{{ b.id }}</span></td>
+                    <td><div class="t-main">{{ b.charger.title }}</div><div class="t-sub">{{ b.charger.city }}</div></td>
+                    <td>{{ b.ev_owner.name }}</td>
+                    <td>{{ b.booking_date|short_date }}</td>
+                    <td>{{ '%g'|format(b.energy_kwh) }} kWh</td>
+                    <td><code class="text-accent">{{ b.payment_ref or '—' }}</code><div class="t-sub">{{ b.payment_method or '' }}{% if b.paid_at %} · {{ b.paid_at|short_date }}{% endif %}</div></td>
+                    <td class="t-right fw-bold text-accent">{{ b.estimated_cost|inr }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="alert-soft"><i class="bi bi-receipt me-1"></i>No payouts yet.</div>
+        {% endif %}
+        <p class="form-text mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          Earnings are estimates calculated as energy requested (kWh) × listed price per kWh for sessions marked as completed by you. A real deployment would settle against verified smart-meter readings.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

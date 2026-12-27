@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import complaint_badge %}
+{% block title %}Help & Support{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <h1>Help &amp; Support</h1>
+      <p>Report a problem with a booking, a charger or your account. The administrator will review it and respond here.</p>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="cs-card cs-card-pad">
+        <div class="section-head mb-3">
+          <h2><i class="bi bi-flag"></i> Submit a report or complaint</h2>
+        </div>
+        <form method="post" action="{{ url_for('auth.support') }}">
+          <div class="mb-3">
+            <label class="form-label" for="supportSubject">Subject</label>
+            <input type="text" class="form-control" id="supportSubject" name="subject" maxlength="140" placeholder="e.g. Charger was unavailable during my slot" required>
+          </div>
+          {% if own_bookings %}
+          <div class="mb-3">
+            <label class="form-label" for="supportBooking">Related booking <span class="text-muted-c fw-normal">(optional)</span></label>
+            <select class="form-select" id="supportBooking" name="booking_id">
+              <option value="">Not related to a specific booking</option>
+              {% for b in own_bookings %}
+                <option value="{{ b.id }}">#{{ b.id }} · {{ b.charger.title }} · {{ b.booking_date|short_date }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div class="mb-3">
+            <label class="form-label" for="supportMessage">Describe the issue</label>
+            <textarea class="form-control" id="supportMessage" name="message" rows="5" maxlength="2000" placeholder="Tell us what happened, including dates and times if relevant." required></textarea>
+          </div>
+          <button class="btn btn-accent w-100" type="submit"><i class="bi bi-send me-1"></i>Submit report</button>
+        </form>
+        <div class="alert-soft mt-3">
+          <i class="bi bi-info-circle text-accent me-1"></i>
+          For payment problems, please mention the transaction reference shown on your booking card.
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="section-head">
+        <h2><i class="bi bi-chat-left-text"></i> Your reports <span class="tab-count">{{ complaints|length }}</span></h2>
+      </div>
+
+      {% for c in complaints %}
+        <div class="cs-card complaint-card">
+          <div class="complaint-head">
+            <div>
+              <h3 class="complaint-subject">{{ c.subject }}</h3>
+              <div class="complaint-by">
+                Report #{{ c.id }} · submitted {{ c.created_at|datetime }}
+                {% if c.booking %} · booking #{{ c.booking.id }} ({{ c.booking.charger.title }}){% endif %}
+              </div>
+            </div>
+            {{ complaint_badge(c.status) }}
+          </div>
+          <p class="complaint-msg">{{ c.message }}</p>
+          {% if c.admin_response %}
+            <div class="complaint-response mb-0">
+              <div class="cr-head"><i class="bi bi-shield-check"></i> Response from ChargeShare admin</div>
+              <p>{{ c.admin_response }}</p>
+            </div>
+          {% else %}
+            <div class="alert-soft mb-0"><i class="bi bi-hourglass-split me-1"></i>Awaiting review by the administrator.</div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="cs-card empty-state">
+          <div class="es-ico"><i class="bi bi-chat-square-heart"></i></div>
+          <h3>No reports yet</h3>
+          <p>Everything running smoothly? If something goes wrong with a booking or a charger, submit a report and we will look into it.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% from "_macros.html" import charger_card %}
+{% block title %}Home EV Charging, Shared by Neighbours{% endblock %}
+
+{% block content %}
+<!-- ============================== HERO ============================== -->
+<section class="hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="hero-badge"><span class="pulse"></span> Peer-to-peer EV charging · Kochi &amp; beyond</span>
+        <h1 class="hero-title">Find &amp; book <span class="grad">home EV chargers</span> near you.</h1>
+        <p class="hero-sub">
+          ChargeShare connects EV owners with neighbours who share their home chargers.
+          Search nearby, compare prices per kWh, request a time slot and know your estimated cost upfront.
+        </p>
+
+        <form class="search-pill" method="get" action="{{ url_for('main.chargers') }}" role="search">
+          <i class="bi bi-search"></i>
+          <input type="search" name="q" placeholder="Try “Kakkanad”, “Type 2 AC” or a charger name" aria-label="Search chargers">
+          <button class="btn btn-accent" type="submit">
+            <i class="bi bi-lightning-charge-fill d-sm-none"></i>
+            <span class="btn-text">Search chargers</span>
+          </button>
+        </form>
+
+        <div class="hero-quick">
+          <span class="qlabel">Popular:</span>
+          <a href="{{ url_for('main.chargers', connector='Type 2 AC') }}">Type 2 AC</a>
+          <a href="{{ url_for('main.chargers', connector='CCS2 DC') }}">CCS2 DC fast</a>
+          <a href="{{ url_for('main.chargers', max_price=14, sort='price_asc') }}">Under ₹14/kWh</a>
+          <a href="{{ url_for('main.chargers', sort='rating') }}">Top rated</a>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-art">
+          <div class="hero-glow"></div>
+          <svg viewBox="0 0 420 380" role="img" aria-label="Illustration of a home EV charger">
+            <defs>
+              <linearGradient id="heroCard" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#1d4a36"/>
+                <stop offset="1" stop-color="#081d14"/>
+              </linearGradient>
+              <linearGradient id="heroGreen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#b4ff86"/>
+                <stop offset="1" stop-color="#33d394"/>
+              </linearGradient>
+            </defs>
+            <rect x="30" y="20" width="360" height="340" rx="38" fill="url(#heroCard)" stroke="rgba(126,240,90,.28)" stroke-width="1.5"/>
+            <circle cx="210" cy="190" r="128" fill="none" stroke="rgba(126,240,90,.14)" stroke-dasharray="4 9"/>
+            <circle cx="210" cy="190" r="96" fill="rgba(126,240,90,.06)"/>
+            <ellipse cx="210" cy="322" rx="124" ry="15" fill="rgba(0,0,0,.38)"/>
+            <!-- roof -->
+            <path d="M118 158 L210 90 L302 158" fill="none" stroke="#e2f6e8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+            <path d="M150 142 L150 108 L176 108 L176 124" fill="none" stroke="#e2f6e8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+            <!-- charge point -->
+            <rect x="166" y="136" width="88" height="160" rx="22" fill="#06160f" stroke="url(#heroGreen)" stroke-width="3"/>
+            <rect x="181" y="153" width="58" height="42" rx="11" fill="rgba(126,240,90,.15)" stroke="rgba(126,240,90,.4)"/>
+            <path d="M214 160 L199 178 h11 l-5 13 17 -19 h-11 z" fill="#b4ff86"/>
+            <circle cx="192" cy="216" r="5" fill="#7ef05a"/>
+            <circle cx="208" cy="216" r="5" fill="#ffc857"/>
+            <rect x="181" y="236" width="58" height="8" rx="4" fill="rgba(126,240,90,.22)"/>
+            <rect x="181" y="252" width="38" height="8" rx="4" fill="rgba(126,240,90,.14)"/>
+            <!-- cable -->
+            <path d="M254 222 C 306 230, 310 282, 272 296" fill="none" stroke="url(#heroGreen)" stroke-width="5.5" stroke-linecap="round"/>
+            <!-- connector -->
+            <g transform="rotate(-16 268 302)">
+              <rect x="254" y="284" width="28" height="38" rx="9" fill="#0a2117" stroke="#a8ff7c" stroke-width="3"/>
+              <rect x="261" y="274" width="14" height="14" rx="4" fill="#a8ff7c"/>
+              <circle cx="262" cy="304" r="2.6" fill="#a8ff7c"/>
+              <circle cx="274" cy="304" r="2.6" fill="#a8ff7c"/>
+            </g>
+            <!-- sparkles -->
+            <path d="M96 214 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" fill="#7ef05a" opacity=".8"/>
+            <path d="M332 108 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 z" fill="#7ef05a" opacity=".65"/>
+            <circle cx="322" cy="250" r="4" fill="#7ef05a" opacity=".55"/>
+            <circle cx="104" cy="272" r="3" fill="#7ef05a" opacity=".5"/>
+          </svg>
+
+          <div class="float-chip chip-a">
+            <span class="fc-ico"><i class="bi bi-cash-coin"></i></span>
+            <div><div class="fc-title">₹10 – ₹22 / kWh</div><div class="fc-sub">Transparent host-set rates</div></div>
+          </div>
+          <div class="float-chip chip-b">
+            <span class="fc-ico"><i class="bi bi-star-fill"></i></span>
+            <div><div class="fc-title">Verified home hosts</div><div class="fc-sub">Rated after every session</div></div>
+          </div>
+          <div class="float-chip chip-c">
+            <span class="fc-ico"><i class="bi bi-calculator"></i></span>
+            <div><div class="fc-title">20 kWh × ₹14 = ₹280</div><div class="fc-sub">Cost estimate before you book</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-strip mt-5">
+      <div class="stat-item">
+        <div class="stat-num">{{ stats.chargers }}</div>
+        <div class="stat-label">Active home chargers</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ stats.cities }}</div>
+        <div class="stat-label">Cities covered</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ stats.hosts }}</div>
+        <div class="stat-label">Hosts sharing chargers</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ stats.sessions }}</div>
+        <div class="stat-label">Charging sessions completed</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ FEATURED ============================ -->
+<section class="section pt-4">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="eyebrow"><i class="bi bi-stars"></i> Top-rated near Kochi</span>
+        <h2 class="section-title mb-1">Popular home chargers</h2>
+        <p class="lead-muted mb-0">Hand-picked chargers loved by EV owners for reliability, pricing and hospitality.</p>
+      </div>
+      <a class="btn btn-outline-accent" href="{{ url_for('main.chargers') }}">Browse all chargers <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+
+    <div class="row g-4">
+      {% for c in featured %}
+        <div class="col-md-6 col-lg-4">
+          {{ charger_card({'charger': c, 'distance': none}) }}
+        </div>
+      {% else %}
+        <div class="col-12">
+          <div class="cs-card empty-state">
+            <div class="es-ico"><i class="bi bi-ev-station"></i></div>
+            <h3>No chargers listed yet</h3>
+            <p>Be the first homeowner to share a charger on ChargeShare.</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- =========================== HOW IT WORKS ========================= -->
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="eyebrow"><i class="bi bi-signpost-split"></i> Simple from start to charge</span>
+      <h2 class="section-title">How ChargeShare works</h2>
+      <p class="lead-muted mx-auto mt-2">From finding a nearby charger to paying and leaving a review — four easy steps.</p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-xl-3">
+        <div class="cs-card step-card">
+          <span class="step-num">01</span>
+          <span class="step-ico"><i class="bi bi-search"></i></span>
+          <h3>Search nearby chargers</h3>
+          <p>Filter by city, connector type, price per kWh, charger power and the exact date and time you need.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="cs-card step-card">
+          <span class="step-num">02</span>
+          <span class="step-ico"><i class="bi bi-calculator"></i></span>
+          <h3>Compare &amp; request a slot</h3>
+          <p>See the live cost estimate for the energy you need, pick a free time slot and send a booking request.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="cs-card step-card">
+          <span class="step-num">03</span>
+          <span class="step-ico"><i class="bi bi-credit-card-2-front"></i></span>
+          <h3>Get approved &amp; pay</h3>
+          <p>Once the host approves, pay the estimated amount through the simulated test-mode payment and track its status.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="cs-card step-card">
+          <span class="step-num">04</span>
+          <span class="step-ico"><i class="bi bi-lightning-charge"></i></span>
+          <h3>Charge &amp; rate your host</h3>
+          <p>Charge at the scheduled time, then leave a star rating and review to help the next EV owner.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ROLES ============================= -->
+<section class="section pt-2">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="eyebrow"><i class="bi bi-people"></i> One platform, three roles</span>
+      <h2 class="section-title">Built for EV owners, hosts and admins</h2>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="cs-card role-card">
+          <span class="role-ico"><i class="bi bi-ev-front-fill"></i></span>
+          <h3>EV Owner</h3>
+          <p>Find a nearby home charger you can trust and book it in minutes.</p>
+          <ul class="role-list">
+            <li><i class="bi bi-check-circle-fill"></i> Search and filter chargers by location, price and power</li>
+            <li><i class="bi bi-check-circle-fill"></i> Estimate cost from energy needed × price per kWh</li>
+            <li><i class="bi bi-check-circle-fill"></i> Track booking history &amp; payment status</li>
+            <li><i class="bi bi-check-circle-fill"></i> Rate and review hosts after charging</li>
+          </ul>
+          {% if current_user and current_user.role == 'ev_owner' %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('main.chargers') }}">Find a charger</a>
+          {% else %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('auth.register', role='ev_owner') }}">Create EV owner account</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="cs-card role-card">
+          <span class="role-ico"><i class="bi bi-house-heart-fill"></i></span>
+          <h3>Homeowner / Charger Owner</h3>
+          <p>Put your home charger to work and earn from the growing EV community.</p>
+          <ul class="role-list">
+            <li><i class="bi bi-check-circle-fill"></i> List your charging location, connector and power rating</li>
+            <li><i class="bi bi-check-circle-fill"></i> Set your price per kWh and available days &amp; hours</li>
+            <li><i class="bi bi-check-circle-fill"></i> Approve or reject booking requests</li>
+            <li><i class="bi bi-check-circle-fill"></i> Track completed sessions and earnings summary</li>
+          </ul>
+          {% if current_user and current_user.role == 'homeowner' %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('owner.dashboard') }}">Open host dashboard</a>
+          {% else %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('auth.register', role='homeowner') }}">Register as a host</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="cs-card role-card">
+          <span class="role-ico"><i class="bi bi-shield-lock-fill"></i></span>
+          <h3>Administrator</h3>
+          <p>Keep the marketplace trustworthy, organised and safe for everyone.</p>
+          <ul class="role-list">
+            <li><i class="bi bi-check-circle-fill"></i> Manage accounts and suspend rule-breakers</li>
+            <li><i class="bi bi-check-circle-fill"></i> Review and moderate charger listings</li>
+            <li><i class="bi bi-check-circle-fill"></i> Monitor every booking on the platform</li>
+            <li><i class="bi bi-check-circle-fill"></i> Respond to reports and complaints</li>
+          </ul>
+          {% if current_user and current_user.role == 'admin' %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('admin.dashboard') }}">Open admin dashboard</a>
+          {% else %}
+            <a class="btn btn-outline-accent mt-auto" href="{{ url_for('auth.login') }}">Admin login</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== CTA ============================== -->
+<section class="pb-5">
+  <div class="container">
+    <div class="cta-band">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <span class="eyebrow"><i class="bi bi-plug"></i> For homeowners</span>
+          <h2 class="mb-2">Your home charger could earn while you are at work.</h2>
+          <p class="mb-0 text-muted-c" style="max-width: 620px;">
+            Set your own price and availability, approve each request yourself, and keep track of every rupee earned from completed sessions.
+          </p>
+        </div>
+        <div class="col-lg-4 d-flex flex-column flex-sm-row flex-lg-column gap-2 justify-content-lg-end">
+          <a class="btn btn-accent btn-lg" href="{{ url_for('auth.register', role='homeowner') }}">Become a host <i class="bi bi-arrow-right ms-1"></i></a>
+          <a class="btn btn-outline-accent btn-lg" href="{{ url_for('main.chargers') }}">Browse chargers</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

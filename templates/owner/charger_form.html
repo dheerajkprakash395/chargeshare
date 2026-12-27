@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit ' ~ charger.title if charger else 'Add New Charger' }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-ev-station"></i> {{ 'Edit listing' if charger else 'New listing' }}</span>
+      <h1>{{ 'Edit charger listing' if charger else 'Add a new home charger' }}</h1>
+      <p>{{ 'Update your pricing, schedule or location details.' if charger else 'Tell EV owners about your charger, where it is and when it is available.' }}</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('owner.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Back to dashboard</a>
+  </div>
+
+  {% if errors %}
+    <div class="cs-alert cs-alert-danger mb-4" role="alert">
+      <i class="bi bi-exclamation-octagon-fill me-2"></i>
+      <div>
+        <strong>Please fix the following before saving:</strong>
+        <ul class="mb-0 mt-1 ps-3">
+          {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  <form method="post" id="chargerForm"
+        action="{{ url_for('owner.charger_edit', charger_id=charger.id) if charger else url_for('owner.charger_new') }}">
+    <div class="row g-4">
+      {# ------------------------------ LEFT ------------------------------ #}
+      <div class="col-lg-8">
+        <div class="cs-card cs-card-pad mb-4">
+          <div class="form-section-title mt-0"><i class="bi bi-card-text"></i> Basic details</div>
+          <div class="mb-3">
+            <label class="form-label" for="title">Listing title</label>
+            <input type="text" class="form-control" id="title" name="title" value="{{ values.title }}" maxlength="120" required placeholder="e.g. Green Drive Charger – Kakkanad">
+            <div class="form-text">Include the area name so EV owners can recognise it easily.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="description">Description</label>
+            <textarea class="form-control" id="description" name="description" rows="3" maxlength="600" placeholder="Describe your charging spot, nearby landmarks and what makes it convenient.">{{ values.description }}</textarea>
+          </div>
+
+          <div class="form-section-title"><i class="bi bi-geo-alt"></i> Address</div>
+          <div class="mb-3">
+            <label class="form-label" for="address">Street address</label>
+            <input type="text" class="form-control" id="address" name="address" value="{{ values.address }}" maxlength="200" required placeholder="House / road / landmark">
+          </div>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label" for="city">City / town</label>
+              <input type="text" class="form-control" id="city" name="city" value="{{ values.city }}" maxlength="80" required placeholder="e.g. Kochi">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="state">State <span class="text-muted-c fw-normal">(optional)</span></label>
+              <input type="text" class="form-control" id="state" name="state" value="{{ values.state }}" maxlength="80" placeholder="e.g. Kerala">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="pincode">PIN code <span class="text-muted-c fw-normal">(optional)</span></label>
+              <input type="text" class="form-control" id="pincode" name="pincode" value="{{ values.pincode }}" maxlength="6" inputmode="numeric" pattern="\d{6}" placeholder="682030">
+            </div>
+          </div>
+        </div>
+
+        <div class="cs-card cs-card-pad mb-4">
+          <div class="form-section-title mt-0"><i class="bi bi-lightning-charge"></i> Charger &amp; pricing</div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="connector_type">Connector type</label>
+              <select class="form-select" id="connector_type" name="connector_type" required>
+                {% for ct in connector_types %}
+                  <option value="{{ ct }}" {{ 'selected' if values.connector_type == ct }}>{{ ct }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="power_kw">Charging power</label>
+              <div class="input-group">
+                <input type="number" class="form-control" id="power_kw" name="power_kw" value="{{ values.power_kw }}" min="1" max="100" step="0.1" required placeholder="7.4">
+                <span class="input-group-text">kW</span>
+              </div>
+              <div class="form-text">3.3 kW wall socket · 7.4–22 kW AC · 30+ kW DC</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="price_per_kwh">Price per kWh</label>
+              <div class="input-group">
+                <span class="input-group-text">₹</span>
+                <input type="number" class="form-control" id="price_per_kwh" name="price_per_kwh" value="{{ values.price_per_kwh }}" min="1" max="100" step="0.5" required placeholder="14">
+                <span class="input-group-text">/ kWh</span>
+              </div>
+              <div class="form-text">EV owners pay energy (kWh) × this rate.</div>
+            </div>
+          </div>
+
+          <div class="form-section-title"><i class="bi bi-calendar-week"></i> Availability schedule</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label" for="available_from">Available from</label>
+              <input type="time" class="form-control" id="available_from" name="available_from" value="{{ values.available_from }}" step="900" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="available_to">Available until</label>
+              <input type="time" class="form-control" id="available_to" name="available_to" value="{{ values.available_to }}" step="900" required>
+            </div>
+          </div>
+
+          <div class="mb-1 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="form-label mb-0">Available days</span>
+            <div class="d-flex gap-2">
+              <button type="button" class="quick-date js-day-preset" data-days="0,1,2,3,4,5,6">Every day</button>
+              <button type="button" class="quick-date js-day-preset" data-days="0,1,2,3,4">Weekdays</button>
+              <button type="button" class="quick-date js-day-preset" data-days="5,6">Weekends</button>
+            </div>
+          </div>
+          <div class="day-pills mt-2">
+            {% for value, label in day_options %}
+              <input type="checkbox" id="day{{ value }}" name="available_days" value="{{ value }}" {{ 'checked' if value in selected_days }}>
+              <label for="day{{ value }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="cs-card cs-card-pad">
+          <div class="form-section-title mt-0"><i class="bi bi-signpost-2"></i> Instructions for EV owners</div>
+          <label class="form-label" for="instructions">Arrival &amp; parking instructions <span class="text-muted-c fw-normal">(optional)</span></label>
+          <textarea class="form-control" id="instructions" name="instructions" rows="3" maxlength="400" placeholder="e.g. Enter through the gate on the left; the wall box is beside the covered porch. Please call on arrival.">{{ values.instructions }}</textarea>
+          <div class="form-text">Shown on your listing page so guests know exactly where to go.</div>
+        </div>
+      </div>
+
+      {# ------------------------------ RIGHT ------------------------------ #}
+      <div class="col-lg-4">
+        <div class="cs-card cs-card-pad mb-4">
+          <div class="section-head">
+            <h2><i class="bi bi-pin-map-fill"></i> Pin the exact location</h2>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="geoSearch">Search the address on the map <span class="text-muted-c fw-normal">(optional)</span></label>
+            <div class="input-group">
+              <input type="text" class="form-control" id="geoSearch" placeholder="e.g. Kakkanad, Kochi">
+              <button class="btn btn-soft" type="button" id="geoSearchBtn"><i class="bi bi-search"></i></button>
+            </div>
+            <div class="form-text" id="geoSearchHint">Uses OpenStreetMap search when you are online.</div>
+          </div>
+
+          <div id="pickerMap" class="map-box map-box-picker map-dark" role="application" aria-label="Map to pick charger location"></div>
+          <div class="map-hint"><i class="bi bi-hand-index-thumb-fill"></i> Click on the map to drop the pin at your charger.</div>
+
+          <div class="row g-2 mt-2">
+            <div class="col-6">
+              <label class="form-label" for="lat">Latitude</label>
+              <input type="text" class="form-control" id="lat" name="lat" value="{{ values.lat }}" inputmode="decimal" required placeholder="10.0159">
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="lng">Longitude</label>
+              <input type="text" class="form-control" id="lng" name="lng" value="{{ values.lng }}" inputmode="decimal" required placeholder="76.3419">
+            </div>
+          </div>
+          <button type="button" class="btn btn-soft w-100 mt-3" id="pickerLocate"><i class="bi bi-crosshair me-1"></i>Use my current location</button>
+        </div>
+
+        <div class="cs-card cs-card-pad">
+          <div class="section-head">
+            <h2><i class="bi bi-check2-square"></i> Listing status</h2>
+          </div>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" role="switch" id="is_active" name="is_active" {{ 'checked' if is_active }}>
+            <label class="form-check-label" for="is_active">Live — visible to EV owners in search</label>
+          </div>
+          <div class="alert-soft mb-3">
+            <i class="bi bi-lightbulb text-accent me-1"></i>
+            You can pause or reactivate this listing at any time from your dashboard. Pending booking requests are not cancelled automatically.
+          </div>
+          <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-accent btn-lg"><i class="bi bi-check2-circle me-1"></i>{{ 'Save changes' if charger else 'Publish charger' }}</button>
+            <a class="btn btn-soft" href="{{ url_for('owner.dashboard') }}">Cancel</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script id="picker-data" type="application/json">{{ {"center": map_center, "lat": values.lat, "lng": values.lng}|tojson }}</script>
+{% endblock %}

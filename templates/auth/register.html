@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+
+{% block content %}
+<div class="container auth-wrap">
+  <div class="row justify-content-center">
+    <div class="col-xl-10">
+      <div class="cs-card auth-card">
+        <div class="row g-0">
+          <div class="col-lg-5 d-none d-lg-block">
+            <div class="auth-side">
+              <div>
+                <span class="hero-badge mb-3"><span class="pulse"></span> Join ChargeShare</span>
+                <h2>Your neighbourhood charger network starts here.</h2>
+                <ul class="side-points">
+                  <li><i class="bi bi-ev-front"></i><span><strong>EV Owner:</strong> search nearby home chargers, request slots, pay and rate.</span></li>
+                  <li><i class="bi bi-house-heart"></i><span><strong>Homeowner:</strong> list your charger, set your price and availability, manage requests and track earnings.</span></li>
+                  <li><i class="bi bi-shield-check"></i><span>Every host listing is visible to admins, and reports are handled centrally.</span></li>
+                </ul>
+              </div>
+              <p class="small text-muted-c mb-0 mt-4"><i class="bi bi-info-circle me-1"></i> This is an academic prototype. Payments are simulated.</p>
+            </div>
+          </div>
+
+          <div class="col-lg-7">
+            <div class="auth-form">
+              <h1>Create your account</h1>
+              <p class="text-muted-c mb-4">It takes less than a minute. Choose the role that fits you.</p>
+
+              <form method="post" action="{{ url_for('auth.register') }}">
+                <div class="mb-3">
+                  <label class="form-label d-block">I am registering as</label>
+                  <div class="role-picker">
+                    <input type="radio" id="roleEv" name="role" value="ev_owner" {{ 'checked' if form.role != 'homeowner' }}>
+                    <label for="roleEv">
+                      <i class="bi bi-ev-front-fill"></i>
+                      <div><strong>EV Owner</strong><span>I want to find and book home chargers nearby.</span></div>
+                    </label>
+                    <input type="radio" id="roleHost" name="role" value="homeowner" {{ 'checked' if form.role == 'homeowner' }}>
+                    <label for="roleHost">
+                      <i class="bi bi-house-heart-fill"></i>
+                      <div><strong>Homeowner / Host</strong><span>I have a home charger and want to share it for a fee.</span></div>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="row g-3">
+                  <div class="col-md-7">
+                    <label class="form-label" for="regName">Full name</label>
+                    <input type="text" class="form-control" id="regName" name="name" value="{{ form.name }}" placeholder="e.g. Ananya Thomas" required maxlength="100">
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label" for="regPhone">Phone <span class="text-muted-c fw-normal">(optional)</span></label>
+                    <input type="tel" class="form-control" id="regPhone" name="phone" value="{{ form.phone }}" placeholder="10-digit mobile" maxlength="15">
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="regEmail">Email address</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                      <input type="email" class="form-control" id="regEmail" name="email" value="{{ form.email }}" placeholder="you@example.com" required>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="regPassword">Password</label>
+                    <input type="password" class="form-control" id="regPassword" name="password" placeholder="At least 8 characters" minlength="8" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="regConfirm">Confirm password</label>
+                    <input type="password" class="form-control" id="regConfirm" name="confirm_password" placeholder="Repeat password" minlength="8" required>
+                  </div>
+                </div>
+
+                <div class="form-text mt-2"><i class="bi bi-shield-lock me-1"></i> Passwords are stored as secure hashes, never in plain text.</div>
+
+                <button class="btn btn-accent btn-lg w-100 mt-4" type="submit">Create my account <i class="bi bi-arrow-right ms-1"></i></button>
+              </form>
+
+              <p class="text-center text-muted-c mt-3 mb-0 small-c">
+                Already have an account? <a href="{{ url_for('auth.login') }}" class="fw-semibold">Log in instead</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

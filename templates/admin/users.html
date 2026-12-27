@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Manage Users{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-people"></i> Admin · Accounts</span>
+      <h1>Manage users</h1>
+      <p>Review all registered accounts. Suspending an account blocks login and prevents new bookings.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Overview</a>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <ul class="nav nav-pills cs-tabs">
+      <li class="nav-item"><a class="nav-link {{ 'active' if role == 'all' }}" href="{{ url_for('admin.users', role='all', q=q) }}">All <span class="tab-count">{{ total }}</span></a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if role == 'ev_owner' }}" href="{{ url_for('admin.users', role='ev_owner', q=q) }}">EV Owners <span class="tab-count">{{ role_counts.ev_owner }}</span></a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if role == 'homeowner' }}" href="{{ url_for('admin.users', role='homeowner', q=q) }}">Homeowners <span class="tab-count">{{ role_counts.homeowner }}</span></a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if role == 'admin' }}" href="{{ url_for('admin.users', role='admin', q=q) }}">Admins <span class="tab-count">{{ role_counts.admin }}</span></a></li>
+    </ul>
+
+    <form class="d-flex gap-2" method="get" action="{{ url_for('admin.users') }}" style="max-width: 360px; width: 100%;">
+      <input type="hidden" name="role" value="{{ role }}">
+      <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Search name, email or phone…" aria-label="Search users">
+      <button class="btn btn-soft" type="submit"><i class="bi bi-search"></i></button>
+      {% if q %}<a class="btn btn-soft" href="{{ url_for('admin.users', role=role) }}" title="Clear search"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </form>
+  </div>
+
+  <div class="cs-table-wrap">
+    <table class="cs-table">
+      <thead>
+        <tr><th>Account</th><th>Role</th><th>Contact</th><th>Activity</th><th>Joined</th><th>Status</th><th class="t-right">Action</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar">{{ u.initials }}</span>
+                <div>
+                  <div class="t-main">{{ u.name }}{% if u.id == current_user.id %} <span class="small text-accent">(you)</span>{% endif %}</div>
+                  <div class="t-sub">{{ u.email }}</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="st st-role-{{ u.role }}"><i class="bi bi-person-badge"></i>{{ role_labels[u.role] }}</span></td>
+            <td>{{ u.phone or '—' }}</td>
+            <td>
+              {% if u.role == 'homeowner' %}
+                <span class="small">{{ u.chargers|length }} listing{{ '' if u.chargers|length == 1 else 's' }}</span>
+              {% elif u.role == 'ev_owner' %}
+                <span class="small">{{ u.bookings.count() }} booking{{ '' if u.bookings.count() == 1 else 's' }}</span>
+              {% else %}
+                <span class="small text-muted-c">—</span>
+              {% endif %}
+            </td>
+            <td>{{ u.created_at|short_date }}</td>
+            <td>
+              {% if u.is_active %}
+                <span class="st st-completed"><i class="bi bi-check-circle-fill"></i>Active</span>
+              {% else %}
+                <span class="st st-rejected"><i class="bi bi-slash-circle"></i>Suspended</span>
+              {% endif %}
+            </td>
+            <td class="t-right">
+              {% if u.id == current_user.id or u.role == 'admin' %}
+                <span class="small text-muted-c">Protected</span>
+              {% else %}
+                <form method="post" action="{{ url_for('admin.user_toggle', user_id=u.id) }}"
+                      data-confirm="{{ 'Suspend ' ~ u.name ~ '? They will be logged out and unable to log in.' if u.is_active else 'Reactivate ' ~ u.name ~ ' so they can log in again?' }}">
+                  <button type="submit" class="btn btn-sm {{ 'btn-danger-soft' if u.is_active else 'btn-accent' }}">
+                    <i class="bi {{ 'bi-slash-circle' if u.is_active else 'bi-arrow-counterclockwise' }} me-1"></i>{{ 'Suspend' if u.is_active else 'Reactivate' }}
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted-c py-5">No users match your search.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

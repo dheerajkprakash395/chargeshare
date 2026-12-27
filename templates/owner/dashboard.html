@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pay_badge %}
+{% block title %}Host Dashboard{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dashboard-head">
+    <div>
+      <span class="eyebrow"><i class="bi bi-house-heart"></i> Host dashboard</span>
+      <h1>Welcome back, {{ current_user.name.split()[0] }}</h1>
+      <p>Here is what is happening with your home chargers today.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-soft" href="{{ url_for('owner.earnings') }}"><i class="bi bi-graph-up-arrow me-1"></i>Earnings</a>
+      <a class="btn btn-accent" href="{{ url_for('owner.charger_new') }}"><i class="bi bi-plus-lg me-1"></i>Add charger</a>
+    </div>
+  </div>
+
+  {# ------------------------------- KPI ROW ------------------------------- #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico"><i class="bi bi-ev-station-fill"></i></span>
+        <div>
+          <div class="kpi-label">Active listings</div>
+          <div class="kpi-value">{{ active_listings }}<span class="fs-6 text-muted-c fw-normal"> / {{ chargers|length }}</span></div>
+          <div class="kpi-sub">Live on the marketplace</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-warn"><i class="bi bi-hourglass-split"></i></span>
+        <div>
+          <div class="kpi-label">Pending requests</div>
+          <div class="kpi-value">{{ pending_bookings|length }}</div>
+          <div class="kpi-sub">Waiting for your approval</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-info"><i class="bi bi-calendar2-check"></i></span>
+        <div>
+          <div class="kpi-label">Upcoming sessions</div>
+          <div class="kpi-value">{{ upcoming|length }}</div>
+          <div class="kpi-sub">Approved &amp; scheduled ahead</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="cs-card kpi">
+        <span class="kpi-ico kpi-purple"><i class="bi bi-wallet2"></i></span>
+        <div>
+          <div class="kpi-label">Total earned</div>
+          <div class="kpi-value">{{ total_earned|inr }}</div>
+          <div class="kpi-sub">{{ completed_count }} completed · {{ pending_payout|inr }} pending payout</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    {# --------------------------- LEFT COLUMN --------------------------- #}
+    <div class="col-xl-8">
+      <div class="cs-card cs-card-pad mb-4">
+        <div class="section-head">
+          <h2><i class="bi bi-inbox"></i> Pending booking requests <span class="tab-count">{{ pending_bookings|length }}</span></h2>
+          <a class="small fw-semibold" href="{{ url_for('owner.bookings', status='pending') }}">Open requests page <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+
+        {% for b in pending_bookings[:5] %}
+          <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start p-3 mb-2" style="border: 1px solid var(--line); border-radius: 14px; background: rgba(7, 25, 16, .5);">
+            <div class="d-flex gap-3">
+              <span class="avatar">{{ b.ev_owner.initials }}</span>
+              <div>
+                <div class="fw-semibold">{{ b.ev_owner.name }} <span class="text-muted-c fw-normal small">· Booking #{{ b.id }}</span></div>
+                <div class="small text-muted-c">{{ b.charger.title }} · {{ b.booking_date|pretty_date }} · {{ b.start_time|clock }} – {{ b.end_time|clock }}</div>
+                <div class="small mt-1">
+                  <span class="text-accent fw-bold">{{ b.estimated_cost|inr }}</span>
+                  <span class="text-muted-c">· {{ '%g'|format(b.energy_kwh) }} kWh · {{ b.duration_label }}</span>
+                </div>
+                {% if b.note %}<div class="small text-muted-c mt-1"><i class="bi bi-chat-left-text me-1"></i>{{ b.note }}</div>{% endif %}
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='approve') }}">
+                <button type="submit" class="btn btn-accent btn-sm"><i class="bi bi-check2 me-1"></i>Approve</button>
+              </form>
+              <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='reject') }}" data-confirm="Reject booking #{{ b.id }} from {{ b.ev_owner.name }}?">
+                <button type="submit" class="btn btn-danger-soft btn-sm"><i class="bi bi-x-lg me-1"></i>Reject</button>
+              </form>
+            </div>
+          </div>
+        {% else %}
+          <div class="alert-soft"><i class="bi bi-check2-circle text-accent me-1"></i>No pending requests right now. New booking requests will show up here.</div>
+        {% endfor %}
+        {% if pending_bookings|length > 5 %}
+          <div class="small text-muted-c mt-2">+ {{ pending_bookings|length - 5 }} more pending request{{ '' if pending_bookings|length - 5 == 1 else 's' }} on the requests page.</div>
+        {% endif %}
+      </div>
+
+      <div class="cs-card cs-card-pad mb-4">
+        <div class="section-head">
+          <h2><i class="bi bi-calendar2-week"></i> Upcoming approved sessions</h2>
+        </div>
+        {% if upcoming %}
+          <div class="cs-table-wrap">
+            <table class="cs-table">
+              <thead>
+                <tr><th>EV owner</th><th>Charger</th><th>When</th><th>Payment</th><th class="t-right">Est. cost</th><th class="t-right">Action</th></tr>
+              </thead>
+              <tbody>
+                {% for b in upcoming %}
+                  <tr>
+                    <td><div class="t-main">{{ b.ev_owner.name }}</div><div class="t-sub">Booking #{{ b.id }}</div></td>
+                    <td><div class="t-main">{{ b.charger.title }}</div><div class="t-sub">{{ '%g'|format(b.energy_kwh) }} kWh</div></td>
+                    <td><div>{{ b.booking_date|pretty_date }}</div><div class="t-sub">{{ b.start_time|clock }} – {{ b.end_time|clock }}</div></td>
+                    <td>{{ pay_badge(b) }}</td>
+                    <td class="t-right fw-bold text-accent">{{ b.estimated_cost|inr }}</td>
+                    <td class="t-right">
+                      {% if b.payment_status == 'paid' %}
+                        <form method="post" action="{{ url_for('owner.booking_action', booking_id=b.id, action='complete') }}" data-confirm="Mark booking #{{ b.id }} as completed and add {{ b.estimated_cost|inr }} to your earnings?">
+                          <button type="submit" class="btn btn-accent btn-sm"><i class="bi bi-flag me-1"></i>Mark completed</button>
+                        </form>
+                      {% else %}
+                        <span class="small text-muted-c">Awaiting payment</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="alert-soft"><i class="bi bi-calendar-x me-1"></i>No upcoming approved sessions. Approve a pending request to schedule one.</div>
+        {% endif %}
+      </div>
+
+      <div class="cs-card cs-card-pad">
+        <div class="section-head">
+          <h2><i class="bi bi-clock-history"></i> Recent booking activity</h2>
+          <a class="small fw-semibold" href="{{ url_for('owner.bookings') }}">View all requests <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        {% if recent_bookings %}
+          <div class="cs-table-wrap">
+            <table class="cs-table">
+              <thead>
+                <tr><th>Booking</th><th>Charger</th><th>When</th><th>Status</th><th>Payment</th><th class="t-right">Est. cost</th></tr>
+              </thead>
+              <tbody>
+                {% for b in recent_bookings %}
+                  <tr>
+                    <td><div class="t-main">{{ b.ev_owner.name }}</div><div class="t-sub">#{{ b.id }} · requested {{ b.created_at|short_date }}</div></td>
+                    <td>{{ b.charger.title }}</td>
+                    <td><div>{{ b.booking_date|short_date }}</div><div class="t-sub">{{ b.start_time|clock }} – {{ b.end_time|clock }}</div></td>
+                    <td>{{ status_badge(b.status) }}</td>
+                    <td>{{ pay_badge(b) }}</td>
+                    <td class="t-right fw-bold">{{ b.estimated_cost|inr }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="alert-soft">No bookings yet. Once your listing is live, EV owners can request slots here.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {# --------------------------- RIGHT COLUMN --------------------------- #}
+    <div class="col-xl-4">
+      <div class="cs-card cs-card-pad mb-4">
+        <div class="section-head">
+          <h2><i class="bi bi-ev-station"></i> Your chargers</h2>
+          <a class="btn btn-sm btn-accent" href="{{ url_for('owner.charger_new') }}"><i class="bi bi-plus-lg"></i></a>
+        </div>
+        {% for c in chargers %}
+          <div class="p-3 mb-2" style="border: 1px solid var(--line); border-radius: 14px; background: rgba(7, 25, 16, .5);">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <a class="fw-semibold" href="{{ url_for('main.charger_detail', charger_id=c.id) }}" style="color: var(--text);">{{ c.title }}</a>
+              {% if c.is_active %}
+                <span class="st st-completed"><i class="bi bi-broadcast"></i>Live</span>
+              {% else %}
+                <span class="st st-cancelled"><i class="bi bi-pause-circle"></i>Paused</span>
+              {% endif %}
+            </div>
+            <div class="listing-meta mb-2">
+              <span><i class="bi bi-geo-alt"></i>{{ c.city }}</span>
+              <span><i class="bi bi-lightning-charge"></i>{{ '%g'|format(c.power_kw) }} kW</span>
+              <span><i class="bi bi-cash"></i>₹{{ '%g'|format(c.price_per_kwh) }}/kWh</span>
+              <span><i class="bi bi-star-fill text-warning"></i>{{ '%.1f'|format(c.avg_rating) if c.rating_count else 'New' }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <a class="btn btn-sm btn-soft" href="{{ url_for('owner.charger_edit', charger_id=c.id) }}"><i class="bi bi-pencil me-1"></i>Edit</a>
+              <form method="post" action="{{ url_for('owner.charger_toggle', charger_id=c.id) }}" data-confirm="{{ 'Pause this listing? It will be hidden from EV searches.' if c.is_active else 'Reactivate this listing so EV owners can find it?' }}">
+                <button type="submit" class="btn btn-sm {{ 'btn-warning-soft' if c.is_active else 'btn-accent' }}">
+                  <i class="bi {{ 'bi-pause-circle' if c.is_active else 'bi-play-circle' }} me-1"></i>{{ 'Pause' if c.is_active else 'Activate' }}
+                </button>
+              </form>
+              <a class="btn btn-sm btn-soft" href="{{ url_for('main.charger_detail', charger_id=c.id) }}"><i class="bi bi-box-arrow-up-right me-1"></i>View</a>
+            </div>
+          </div>
+        {% else %}
+          <div class="empty-state py-4">
+            <div class="es-ico"><i class="bi bi-ev-station"></i></div>
+            <h3>No chargers listed</h3>
+            <p>Add your first home charger and start receiving booking requests from EV owners.</p>
+            <a class="btn btn-accent" href="{{ url_for('owner.charger_new') }}"><i class="bi bi-plus-lg me-1"></i>Add your first charger</a>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if awaiting_payment %}
+        <div class="cs-card cs-card-pad mb-4">
+          <div class="section-head">
+            <h2><i class="bi bi-hourglass-bottom"></i> Awaiting payment</h2>
+          </div>
+          {% for b in awaiting_payment %}
+            <div class="small d-flex justify-content-between align-items-start gap-2 py-2" style="border-bottom: 1px dashed var(--line);">
+              <div>
+                <div class="fw-semibold">{{ b.ev_owner.name }} · #{{ b.id }}</div>
+                <div class="text-muted-c">{{ b.booking_date|short_date }} · {{ b.start_time|clock }} – {{ b.end_time|clock }}</div>
+              </div>
+              <span class="fw-bold text-accent">{{ b.estimated_cost|inr }}</span>
+            </div>
+          {% endfor %}
+          <p class="form-text mt-2 mb-0">You can mark these sessions as completed once the EV owner completes the simulated payment.</p>
+        </div>
+      {% endif %}
+
+      <div class="cs-card cs-card-pad">
+        <div class="section-head">
+          <h2><i class="bi bi-graph-up-arrow"></i> Earnings snapshot</h2>
+        </div>
+        <div class="d-flex justify-content-between py-2" style="border-bottom: 1px dashed var(--line);">
+          <span class="text-muted-c small">Completed &amp; paid</span><strong class="text-accent">{{ total_earned|inr }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-2" style="border-bottom: 1px dashed var(--line);">
+          <span class="text-muted-c small">Paid, awaiting completion</span><strong>{{ pending_payout|inr }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-2">
+          <span class="text-muted-c small">Completed sessions</span><strong>{{ completed_count }}</strong>
+        </div>
+        <a class="btn btn-outline-accent w-100 mt-2" href="{{ url_for('owner.earnings') }}">View full earnings summary</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
